@@ -1,25 +1,332 @@
-<!DOCTYPE html>
-
-<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/><meta content="A GitHub Copilot plugin with 11 skills for review, research, corpus inventory, scoped delegation, and preserving instructions. Follow one review and handoff example." name="description"/><title>Desk Tools · Pick up an unfinished review</title><link href="site.css" rel="stylesheet"/></head>
-<body><a class="skip" href="#main">Skip to content</a><header><nav aria-label="Main navigation" class="shell"><span class="brand"><span aria-hidden="true" class="mark">DT</span>Desk Tools</span><span class="links"><a class="navwalk" href="#example">Follow a review and handoff</a><a href="https://github.com/Methos801/desk-tools/tree/b42ded8cde56a8c955c925899e87d416086fd871">Source code</a></span></nav></header>
-<main id="main"><section class="hero"><div class="shell"><div><h1>Pick up an unfinished review.</h1><p class="intro">Desk Tools bundles 11 skills for GitHub Copilot: review and handoff, research and comparison, corpus inventory, bounded tasks, and instruction maintenance. The walkthrough below uses two of them to show what it looks like to verify a finding and hand it off.</p><a class="button" href="#example">Follow a review and handoff</a></div><aside aria-label="Excerpt from sample README" class="paper"><span class="file">Fictional README · parcel-export</span><h2>Parcel export</h2><p>The export command now accepts <code>--output</code> instead of <code>--out</code>.</p><strong>Example</strong><pre><code>parcel-export --out parcels.csv</code></pre></aside></div></section>
-<section class="workflow" id="plugin-scope" aria-labelledby="plugin-scope-title"><div class="shell">
-<h2 id="plugin-scope-title">Choose a skill for the work at hand.</h2>
-<p>Reviewing a change is different from counting what is in a corpus or preparing a task for a local model. The plugin includes a separate workflow for each, so you can ask for the work you need without starting a larger process.</p>
-<div class="bodygrid">
-<section><h3>Review, compare, and research</h3><p><code>review-work</code>, <code>compare-materials</code>, <code>summarize-document</code>, <code>focused-research</code>, and <code>fast-desk</code> cover checking work, reading a defined set of material, and answering a narrow question.</p>
-<h3>Account for a corpus</h3><p><code>corpus-inventory</code> and <code>manifest-checkpoint</code> use bundled census and reconciliation scripts to track what was inventoried and where to resume. An inventory is not proof that every file was read.</p></section>
-<section><h3>Scope a task and hand it off</h3><p><code>task-packet</code>, <code>local-bounded-task</code>, and <code>checkpoint-handoff</code> define a narrow assignment, its acceptance checks, and what the next session needs to know.</p>
-<h3>Keep instructions working after a change</h3><p><code>kernel-integrity</code> checks whether an instruction still serves the same function after a rewrite or port.</p></section>
-</div>
-<p><a href="https://github.com/Methos801/desk-tools/tree/b42ded8cde56a8c955c925899e87d416086fd871/plugins/desk-tools/skills">Browse all 11 skills</a>. The public bundle’s README includes a CLI discovery check; it does not establish behavior on every host.</p>
-</div></section>
-<section class="workflow" id="review-evidence" aria-labelledby="review-evidence-title"><div class="shell">
-<h2 id="review-evidence-title">What the next reviewer needs to know</h2><p>The README tells people to use the new option, but its copyable command still uses the old one. That is the kind of inconsistency that survives a clean-looking edit, then shows up when a colleague tries the command.</p><div class="bodygrid"><section><h3>Review the change</h3><p>Quote both lines so the maintainer can reproduce the discrepancy. The declared option is <code>--output</code>; the pasted example still says <code>--out</code>. Leave the file alone during the review.</p></section>
-<section><h3>Preserve the rule when moving the skill</h3><p>If a team ports this review skill to another host, “don’t edit during review” has to stay in instructions the target actually loads. Keeping the same sentence only in an optional reference is not equivalent. The port checklist leaves that control <strong>on hold</strong> until the reviewer can show where it is enforced.</p>
-<p><a href="https://github.com/Methos801/desk-tools/blob/b42ded8cde56a8c955c925899e87d416086fd871/plugins/desk-tools/skills/kernel-integrity/references/no-loss-controls.md">Read the control-placement checklist</a>. This example explains the port check; it is not a claim that a host enforces it automatically.</p></section></div></div></section>
-<div class="shell bodygrid"><section id="example"><h2>Load the plugin</h2><p>With GitHub Copilot CLI installed, <a href="https://github.com/Methos801/desk-tools/archive/b42ded8cde56a8c955c925899e87d416086fd871.zip">download the source ZIP</a> and extract it. Open PowerShell in the folder containing <code>plugins</code>. Make a folder for the sample and switch to it:</p><pre><code>$plugin = (Resolve-Path .\plugins\desk-tools).Path
-New-Item -ItemType Directory -Path .\review-example
-Set-Location .\review-example</code></pre><p><a download="" href="sample-readme.txt">Save the sample README</a> as <code>sample-readme.txt</code> in <code>review-example</code>. The example uses an old option on purpose. Then start Copilot in that folder:</p><pre><code>copilot --plugin-dir "$plugin"</code></pre></section><section><h2>Review the command, then hand it off</h2><p>Use these prompts in the same Copilot session.</p><h3>Review the change</h3><blockquote>Use <code>review-work</code> on <code>sample-readme.txt</code>. Does the example use the option described above it? Quote the conflicting lines. Don’t edit the file.</blockquote><h3>Leave the next action</h3><blockquote>Use <code>checkpoint-handoff</code> to record which command needs changing and how the next reviewer can check it.</blockquote><div class="links"><a href="https://github.com/Methos801/desk-tools/blob/b42ded8cde56a8c955c925899e87d416086fd871/plugins/desk-tools/skills/review-work/SKILL.md">Review skill</a><a href="https://github.com/Methos801/desk-tools/blob/b42ded8cde56a8c955c925899e87d416086fd871/plugins/desk-tools/skills/checkpoint-handoff/SKILL.md">Handoff skill</a></div><figure class="support"><a href="handoff-template.png"><img alt="Windows terminal displaying the handoff skill’s objective, decisions, unresolved work and next action fields." src="handoff-template.png"/></a><figcaption>The bundled handoff template open in a terminal, before any Copilot response. <a href="handoff-template.png">View full-size image</a></figcaption></figure></section></div></main>
-<footer><div class="shell"><span>Desk Tools</span><span class="links"><a href="https://github.com/Methos801/desk-tools/blob/b42ded8cde56a8c955c925899e87d416086fd871/README.md">README</a><a href="LICENSE">MIT · Methos801</a></span></div></footer></body></html>
-
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Desk Tools · Review and handoff for GitHub Copilot</title>
+    <meta
+      name="description"
+      content="Try three fictional reviews in your browser. Explore 11 GitHub Copilot skills for comparing documents, checking evidence and handing off work."
+    />
+    <link rel="stylesheet" href="site.css" />
+    <script defer src="walkthrough.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#review">Skip to examples</a>
+    <header>
+      <nav class="wrap" aria-label="Main">
+        <a class="brand" href="#start"
+          ><svg width="35" height="35" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <path d="M4 9v22h20" stroke="#8acaa9" stroke-width="3" />
+            <path d="M10 3h12a12 12 0 0 1 0 24H10Z" fill="#c4f4d1" />
+            <path d="m15 15 4 4 9-10" stroke="#103b3c" stroke-width="3" /></svg
+          >Desk Tools</a
+        >
+        <div class="links">
+          <a href="#review">Walkthrough</a><a href="#skills">Skills</a
+          ><a href="https://github.com/Methos801/desk-tools">GitHub ↗</a
+          ><span class="badge">v0.5.4</span>
+        </div>
+      </nav>
+    </header>
+    <main id="start" tabindex="-1">
+      <section class="hero">
+        <div class="wrap">
+          <div>
+            <div class="eyebrow">A plugin for GitHub Copilot</div>
+            <h1>A review you can<br /><em>pick up tomorrow.</em></h1>
+            <p class="lede">
+              Desk Tools helps you compare documents in GitHub Copilot, flag missing evidence and
+              leave clear next steps for a teammate.
+            </p>
+            <div class="action">
+              <a class="button" href="#review">Try the walkthrough <span class="go">↓</span></a
+              ><a class="txtlink" href="#skills">Explore 11 skills</a>
+            </div>
+          </div>
+          <svg class="art" viewBox="0 0 550 410" fill="none" aria-hidden="true">
+            <defs>
+              <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="1" fill="#99d6b9" opacity=".38" />
+              </pattern>
+              <filter id="shade" x="-20%" width="150%" y="-20%" height="150%">
+                <feDropShadow
+                  dx="0"
+                  dy="12"
+                  stdDeviation="10"
+                  flood-color="#051e21"
+                  flood-opacity=".33"
+                />
+              </filter>
+            </defs>
+            <rect x="8" y="8" width="536" height="394" fill="url(#dots)" />
+            <g stroke="#8ac9af" stroke-width="1.4">
+              <path
+                d="M20 55h20M30 45v20M478 42h20M488 32v20M18 343h20M28 333v20M493 378h20M503 368v20"
+              />
+            </g>
+            <g transform="rotate(-6 245 190)" filter="url(#shade)">
+              <rect
+                x="85"
+                y="35"
+                width="321"
+                height="308"
+                rx="8"
+                fill="#9cc8b1"
+                transform="rotate(12 245 190)"
+              />
+              <path
+                d="M91 32H376L415 71V333Q415 342 406 342H91Q82 342 82 333V41Q82 32 91 32"
+                fill="#fcf9ee"
+              />
+              <path d="M376 32V63Q376 71 384 71H415" fill="#cbdccd" />
+              <path
+                d="M108 57h10l5 5v14h-15zM112 66h7m-7 4h7"
+                stroke="#307064"
+                stroke-width="1.5"
+              />
+              <text x="133" y="72" font-family="Consolas,monospace" font-size="15" fill="#2c6657">
+                README.md
+              </text>
+              <path d="M106 90H387" stroke="#c7d6c9" />
+              <text x="106" y="133" font-family="Georgia,serif" font-size="32" fill="#143f3d">
+                Parcel export
+              </text>
+              <path
+                d="M109 156H362M109 171H288M109 240H328M109 255H264M109 270H295"
+                stroke="#cfdacf"
+                stroke-width="6"
+                stroke-linecap="round"
+              />
+              <rect x="100" y="188" width="296" height="35" rx="4" fill="#eff0e8" />
+              <rect x="232" y="191" width="49" height="29" rx="3" fill="#ffda82" />
+              <text x="108" y="211" font-family="Consolas,monospace" font-size="16" fill="#163d39">
+                parcel-export --out parcels.csv
+              </text>
+              <path d="M233 221H280" stroke="#d79226" stroke-width="2" />
+              <circle cx="416" cy="204" r="15" fill="#ffda82" />
+              <path d="M416 196v9m0 4v2" stroke="#70460a" stroke-width="3" />
+            </g>
+            <path
+              d="M436 185C513 183 516 236 458 268"
+              stroke="#ffd079"
+              stroke-width="2.5"
+              stroke-dasharray="5 6"
+            />
+            <path d="m460 255-6 16 17-1" stroke="#ffd079" stroke-width="2.5" />
+            <g transform="rotate(3 363 318)" filter="url(#shade)">
+              <rect x="209" y="269" width="302" height="101" rx="10" fill="#bff1ce" />
+              <circle cx="236" cy="297" r="11" fill="#126450" />
+              <path d="m231 297 4 4 7-8" stroke="#fff" stroke-width="2" />
+              <text
+                x="258"
+                y="302"
+                font-family="Segoe UI,sans-serif"
+                font-weight="600"
+                font-size="16"
+                fill="#155647"
+              >
+                Suggested correction
+              </text>
+              <text x="229" y="345" font-size="25" font-family="Consolas,monospace" fill="#103b3c">
+                --out → --output
+              </text>
+            </g>
+          </svg>
+        </div>
+      </section>
+      <section class="section wrap" id="review" tabindex="-1">
+        <span class="anchor" id="developers"></span><span class="anchor" id="operations"></span
+        ><span class="anchor" id="team-leads"></span><span class="anchor" id="example"></span
+        ><span class="anchor" id="review-evidence"></span>
+        <div id="walkthrough" hidden>
+          <div class="toolbar">
+            <div>
+              <div class="kicker">Choose a walkthrough</div>
+              <h2>Check the evidence.</h2>
+            </div>
+            <div class="switch" role="group" aria-label="Choose a walkthrough">
+              <button aria-pressed="true" id="docs">Developers<span>README change</span></button
+              ><button id="time" aria-pressed="false">Operations<span>Pickup time</span></button
+              ><button id="lead" aria-pressed="false">
+                Team leads<span>Review sign-off</span>
+              </button>
+            </div>
+          </div>
+          <div class="case">
+            <div class="casehead">
+              <strong id="question"></strong><span class="meta">Fictional case</span>
+            </div>
+            <div class="sheet">
+              <div class="records">
+                <div class="meta">Source passages</div>
+                <div id="quotes"></div>
+              </div>
+              <div class="finding" aria-live="polite" aria-atomic="true">
+                <span class="state" id="status"></span>
+                <h3 id="title"></h3>
+                <p id="explain"></p>
+                <small id="limit"></small>
+              </div>
+            </div>
+            <div class="casefoot">
+              <p id="hint"></p>
+              <button class="button dark" id="toggle"></button>
+            </div>
+          </div>
+          <div class="handoff">
+            <div>
+              <div class="meta">Reviewer handoff</div>
+              <p id="handoff"></p>
+            </div>
+            <button class="copy" id="copy" aria-live="polite">Copy handoff</button>
+          </div>
+          <details class="try">
+            <summary>Try a similar request in Copilot</summary>
+            <blockquote id="request"></blockquote>
+            <p>
+              Use the named skills with documents you’re allowed to share in your Copilot
+              environment. Check the cited passages before acting on the answer.
+            </p>
+          </details>
+        </div>
+        <noscript
+          ><h2>Check the evidence.</h2>
+          <p>
+            Enable JavaScript to change the source passages or
+            <a href="https://github.com/Methos801/desk-tools#try-a-review-and-handoff"
+              >follow the text walkthrough</a
+            >.
+          </p></noscript
+        >
+        <p class="notice">
+          These fictional examples run in your browser without calling a model, editing files or
+          sending messages. You can explore them without installing Copilot.
+        </p>
+      </section>
+      <section id="skills" class="lower section">
+        <span class="anchor" id="plugin-scope"></span>
+        <div class="wrap split">
+          <div>
+            <div class="kicker">Public plugin · v0.5.4</div>
+            <h2>Choose a skill for the next step.</h2>
+            <p class="hint">
+              Pick one small job for Copilot. Start with a question, compare two sources or save a
+              checkpoint for the next session.
+            </p>
+            <div class="action">
+              <a
+                class="button dark"
+                href="https://github.com/Methos801/desk-tools#load-the-plugin-locally"
+                >Read the setup guide ↗</a
+              >
+            </div>
+            <div class="resources">
+              <p>
+                <a href="sample-readme.txt" download>Download the sample README</a> and
+                <a href="https://github.com/Methos801/desk-tools#try-a-review-and-handoff"
+                  >try a review in Copilot</a
+                >.
+              </p>
+              <p>
+                <a href="handoff-template.png">View the handoff template</a> or
+                <a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/kernel-integrity/references/no-loss-controls.md"
+                  >check an instruction rewrite</a
+                >.
+              </p>
+            </div>
+            <div class="more">
+              <a href="https://methos801.github.io/passagebench-demo/">PassageBench demo ↗</a
+              ><a href="https://methos801.github.io/keel-legal-preview/">Keel preview ↗</a>
+            </div>
+          </div>
+          <div>
+            <details open>
+              <summary>Read and compare</summary>
+              <p>
+                Summarize one source, find differences across versions or check a claim against the
+                original.
+              </p>
+              <div class="tags">
+                <a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/review-work/SKILL.md"
+                  ><code>review-work</code></a
+                ><a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/compare-materials/SKILL.md"
+                  ><code>compare-materials</code></a
+                ><a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/summarize-document/SKILL.md"
+                  ><code>summarize-document</code></a
+                >
+              </div>
+            </details>
+            <details>
+              <summary>Answer a focused question</summary>
+              <p>
+                Get a short answer or set a narrow research question and identify the sources you
+                need.
+              </p>
+              <div class="tags">
+                <a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/fast-desk/SKILL.md"
+                  ><code>fast-desk</code></a
+                ><a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/focused-research/SKILL.md"
+                  ><code>focused-research</code></a
+                >
+              </div>
+            </details>
+            <details>
+              <summary>Organize the work</summary>
+              <p>
+                List the available material, save the inventory or define a single task with clear
+                limits.
+              </p>
+              <div class="tags">
+                <a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/corpus-inventory/SKILL.md"
+                  ><code>corpus-inventory</code></a
+                ><a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/manifest-checkpoint/SKILL.md"
+                  ><code>manifest-checkpoint</code></a
+                ><a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/task-packet/SKILL.md"
+                  ><code>task-packet</code></a
+                ><a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/local-bounded-task/SKILL.md"
+                  ><code>local-bounded-task</code></a
+                >
+              </div>
+            </details>
+            <details>
+              <summary>Check and hand off</summary>
+              <p>
+                Check the working instructions and record what the next reviewer needs to pick up
+                the task.
+              </p>
+              <div class="tags">
+                <a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/kernel-integrity/SKILL.md"
+                  ><code>kernel-integrity</code></a
+                ><a
+                  href="https://github.com/Methos801/desk-tools/blob/main/plugins/desk-tools/skills/checkpoint-handoff/SKILL.md"
+                  ><code>checkpoint-handoff</code></a
+                >
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="row wrap">
+        <strong>Desk Tools for GitHub Copilot</strong>
+        <div>
+          <a href="https://github.com/Methos801/desk-tools#readme">README</a
+          ><a href="LICENSE">MIT license</a><a href="#start">Back to top ↑</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

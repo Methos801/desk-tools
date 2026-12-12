@@ -1,6 +1,8 @@
 # Desk Tools for GitHub Copilot
 
-Compare two documents, check a claim against its source, or leave a teammate a review they can finish. Desk Tools 0.5.4 includes [11 skills](plugins/desk-tools/skills) for individual tasks and [11 agents](plugins/desk-tools/com.github.copilot/agents) for different kinds of work.
+Ask a question, compare two documents, or leave a teammate a review they can finish. Desk Tools 0.5.5 includes [12 agents](plugins/desk-tools/com.github.copilot/agents) and [11 skills](plugins/desk-tools/skills) for GitHub Copilot.
+
+**New in 0.5.5** · [Desk Chat](#use-desk-chat) is an optional general chat agent for everyday questions, short explanations and brainstorming.
 
 **[Try the interactive walkthroughs](https://methos801.github.io/desk-tools/#review)** · [Load the plugin locally](#load-the-plugin-locally) · [MIT license](LICENSE)
 
@@ -14,7 +16,7 @@ The walkthroughs use fictional examples. You can change the evidence, see how th
 
 ## Load the plugin locally
 
-Download and extract the [0.5.4 source ZIP](https://github.com/Methos801/desk-tools/archive/b42ded8cde56a8c955c925899e87d416086fd871.zip) or clone this repository. Open PowerShell in the folder containing `plugins`. Use a current GitHub Copilot CLI and a profile without another Desk Tools installation. Workspace or profile skills with the same names can take precedence.
+Download and extract the [0.5.5 source ZIP](https://github.com/Methos801/desk-tools/archive/refs/tags/v0.5.5.zip) or clone this repository. Open PowerShell in the folder containing `plugins`. Use a current GitHub Copilot CLI and a profile without another Desk Tools installation. Workspace or profile skills with the same names can take precedence.
 
 ```powershell
 $plugin = (Resolve-Path .\plugins\desk-tools).Path
@@ -22,7 +24,21 @@ copilot --plugin-dir "$plugin" plugin list --json
 copilot --plugin-dir "$plugin" skill list --json
 ```
 
-Look for an enabled external `desk-tools` plugin at version `0.5.4` and 11 skills whose paths point into this bundle. These commands check discovery. To see a model use a skill, try the example below. The `--plugin-dir` option loads the plugin for that invocation.
+Look for an enabled external `desk-tools` plugin at version `0.5.5` and 11 skills whose paths point into this bundle. These commands check discovery. The `--plugin-dir` option loads the plugin for that invocation.
+
+## Use Desk Chat
+
+Choose [Desk Chat](plugins/desk-tools/com.github.copilot/agents/desk-chat.agent.md) when you want to talk through an idea or ask a quick question. In the same PowerShell session, start it with the plugin path you set above.
+
+```powershell
+copilot --plugin-dir "$plugin" --agent desk-tools:desk-chat
+```
+
+> A delivery has moved from Tuesday to Thursday. Give me three one-sentence ways to tell the customer. Use only those facts.
+
+Desk Chat answers in the conversation. It can consult a file you name or look up a fact. Its tool list omits shell and edit access. The host controls permissions. For setup or changes to a project, switch to `desk-general` or `desk-code-fast`.
+
+Prefer to stay in your current conversation? Ask Copilot to use the existing [fast-desk](plugins/desk-tools/skills/fast-desk/SKILL.md) skill for a focused answer.
 
 ## Try a review and handoff
 

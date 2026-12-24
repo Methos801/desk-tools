@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -20,6 +21,8 @@ report = {
     "tokens_in_env": sorted(n for n in ("GH_TOKEN", "GITHUB_TOKEN", "COPILOT_GITHUB_TOKEN") if n in os.environ),
     "home_is_empty_copy": os.path.isdir(os.environ["COPILOT_HOME"]) and not os.listdir(os.environ["COPILOT_HOME"]),
     "offline": os.environ["COPILOT_OFFLINE"],
+    "node_cache": os.environ.get("NODE_COMPILE_CACHE", ""),
+    "scratch": os.path.dirname(os.path.dirname(os.environ["COPILOT_HOME"])),
 }
 with open(os.environ["FAKE_REPORT"], "w", encoding="utf-8") as handle:
     json.dump(report, handle)
@@ -31,6 +34,15 @@ payload = {
 }
 request = urllib.request.Request(base + "/chat/completions", json.dumps(payload).encode(), {"content-type": "application/json"})
 assert b"[DONE]" in urllib.request.urlopen(request).read()
+'''
+
+
+# A stand-in that starts a helper of its own and then hangs, as a launcher script would.
+HANGING_COPILOT = r'''
+import os, subprocess, sys, time
+beat = "import os, time\nfor _ in range(600):\n    open(os.environ['FAKE_BEAT'], 'a').write('.')\n    time.sleep(0.1)\n"
+subprocess.Popen([sys.executable, "-c", beat])
+time.sleep(60)
 '''
 
 
@@ -83,6 +95,35 @@ class MeasurePromptTests(unittest.TestCase):
         self.assertIn("-p", report["argv"])
         self.assertEqual(report["argv"][report["argv"].index("--plugin-dir") + 1], os.path.abspath(self.tmp))
         self.assertEqual(report["argv"][-2:], ["--agent", "x:y"])
+
+    def test_temporary_files_of_node_stay_in_the_scratch_folder(self):
+        result = self.measure("--copilot", self.fake(FAKE_COPILOT))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with open(self.report, encoding="utf-8") as handle:
+            report = json.load(handle)
+        self.assertEqual(os.path.dirname(report["node_cache"]), report["scratch"])
+        self.assertFalse(os.path.exists(report["scratch"]))
+
+    def test_timeout_stops_everything_copilot_started(self):
+        beat = os.path.join(self.tmp, "beat")
+        started = time.monotonic()
+        result = self.measure("--copilot", self.fake(HANGING_COPILOT), "--timeout", "3", FAKE_BEAT=beat)
+        self.assertLess(time.monotonic() - started, 40)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("did not finish within 3 seconds", result.stderr)
+        time.sleep(0.5)
+        size = os.path.getsize(beat)
+        time.sleep(1.5)
+        self.assertEqual(os.path.getsize(beat), size, "the helper process is still running")
+
+    def test_refuses_an_argument_that_cmd_exe_would_split(self):
+        batch = os.path.join(self.tmp, "copilot.cmd")
+        with open(batch, "w", encoding="utf-8") as handle:
+            handle.write("@exit /b 0\n")
+        os.chmod(batch, 0o755)
+        result = self.measure("--copilot", batch, "--plugin-dir", os.path.join(self.tmp, "R&D"))
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("cmd.exe", result.stderr)
 
     def test_offline_flag_is_passed_on(self):
         result = self.measure("--copilot", self.fake(FAKE_COPILOT), "--offline")

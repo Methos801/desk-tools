@@ -8,9 +8,10 @@ Usage:
     python tools/measure_prompt.py --plugin-dir plugins/desk-tools -- --agent desk-tools:desk-chat
 
 Everything after "--" is passed to Copilot unchanged. Copilot runs with an empty
-home folder and without GitHub token variables, so your own settings, plugins and
-skills are left out. Unless you add --offline, Copilot may contact GitHub as it
-normally would.
+home folder, so your own settings, plugins and skills are left out. GitHub token
+variables are removed, but Copilot may still find a sign-in, for example through
+the gh command, and contact GitHub as any Copilot run does. Add --offline to
+prevent that; web tools are then left out of the count.
 
 Figures are characters divided by four. They are estimates, not a tokenizer count.
 """
@@ -18,7 +19,9 @@ import argparse
 import http.server
 import json
 import os
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -100,9 +103,40 @@ def copilot_environment(base_url, home, offline):
         COPILOT_AUTO_UPDATE="false",
         NO_PROXY="127.0.0.1,localhost",
         no_proxy="127.0.0.1,localhost",
+        NODE_COMPILE_CACHE=os.path.join(os.path.dirname(home), "node-cache"),
     )
     os.makedirs(env["COPILOT_HOME"])
     return env
+
+
+def stop_process_tree(process):
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    process.wait()
+
+
+def run_copilot(command, work, env, log_path, timeout):
+    """Run Copilot and return its output. After timeout seconds, stop it and all it started."""
+    note = ""
+    # Output goes to a file: a surviving helper process could hold a pipe open for ever.
+    with open(log_path, "wb") as log:
+        process = subprocess.Popen(command, cwd=work, env=env, stdin=subprocess.DEVNULL,
+                                   stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            note = "\nCopilot did not finish within %g seconds and was stopped." % timeout
+        finally:
+            if process.poll() is None:
+                stop_process_tree(process)
+    with open(log_path, "rb") as log:
+        return log.read().decode("utf-8", "replace") + note
 
 
 def main(argv=None):
@@ -116,6 +150,7 @@ def main(argv=None):
     parser.add_argument("--copilot", default="copilot", help="Copilot CLI command or path (default: copilot)")
     parser.add_argument("--plugin-dir", help="plugin folder to load")
     parser.add_argument("--offline", action="store_true", help="set COPILOT_OFFLINE=true (no web tools)")
+    parser.add_argument("--timeout", type=float, default=180, help="seconds to wait for Copilot (default: 180)")
     args = parser.parse_args(argv)
 
     program = shutil.which(args.copilot)
@@ -130,6 +165,12 @@ def main(argv=None):
     if args.plugin_dir:
         command += ["--plugin-dir", os.path.abspath(args.plugin_dir)]
     command += extra
+    if command[0].lower().endswith((".cmd", ".bat")):
+        for value in command[1:]:
+            if re.search(r"[&|<>^]", value) and not re.search(r"\s", value):
+                print("ERROR: cmd.exe would misread this argument to " + command[0] + ": " + value,
+                      file=sys.stderr)
+                return 2
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), StandInModel)
     server.requests = []
@@ -141,12 +182,7 @@ def main(argv=None):
         os.makedirs(work)
         base_url = "http://127.0.0.1:%d/v1" % server.server_address[1]
         env = copilot_environment(base_url, home, args.offline)
-        try:
-            run = subprocess.run(command, cwd=work, env=env, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
-            output = run.stdout.decode("utf-8", "replace")
-        except subprocess.TimeoutExpired:
-            output = "Copilot did not finish within 180 seconds."
+        output = run_copilot(command, work, env, os.path.join(scratch, "copilot.log"), args.timeout)
     finally:
         server.shutdown()
         server.server_close()

@@ -51,10 +51,10 @@ Copilot may not know your model's real limit. Its help says to set the model's `
 For the smallest prompt, start it this way instead:
 
 ```powershell
-copilot --plugin-dir "$plugin" --agent desk-tools:desk-chat --available-tools=view,web_fetch
+copilot --plugin-dir "$plugin" --agent desk-tools:desk-chat '--available-tools=view,web_fetch'
 ```
 
-This also removes the skill and database tools, and any web search tool that signing in might provide.
+Keep the quotes: without them PowerShell splits the list at the comma. This also removes the skill and database tools, and any web search tool that signing in might provide.
 
 ### In the GitHub Copilot app
 
@@ -91,10 +91,10 @@ Estimated input tokens (characters divided by four), with Desk Tools loaded:
 | `desk-chat` | 5,300 |
 | `desk-chat` with `--available-tools=view,web_fetch` | 3,100 |
 
-To measure your own setup, you need Python 3.8 or later and Copilot CLI. From the repository folder:
+To measure Desk Tools on your computer, you need Python 3.8 or later and Copilot CLI. From the repository folder:
 
 ```powershell
 python tools\measure_prompt.py --plugin-dir plugins\desk-tools -- --agent desk-tools:desk-chat
 ```
 
-It runs Copilot against a stand-in model on your computer, so no real model is used.
+It runs Copilot against a stand-in model on your computer, so no real model is used. Your own settings, plugins and skills are left out of the count. Copilot may still use a GitHub sign-in it finds; add `--offline` before the `--` to prevent that, which also leaves web tools out.

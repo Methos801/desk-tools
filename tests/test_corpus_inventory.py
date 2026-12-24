@@ -62,13 +62,15 @@ def run_ps_file(exe, args):
 
 
 def per_shell(test):
-    """Run one PowerShell test once per available shell, each with its own workspace."""
+    """Run one PowerShell test once per available shell, each with its own source and workspace."""
     @functools.wraps(test)
     def wrapper(self):
         self.assertTrue(POWERSHELLS, "DESK_REQUIRE_PS is set but no PowerShell was found")
         for number, exe in enumerate(POWERSHELLS):
             with self.subTest(shell=exe):
+                self.root = os.path.join(self.tmp, "src%d" % number)
                 self.out = os.path.join(self.tmp, "ws%d" % number)
+                os.makedirs(self.root)
                 test(self, exe)
     return wrapper
 
@@ -417,7 +419,7 @@ class PowerShellTests(TreeCase):
         self.file("exhibit.pdf")
         options_py = ["--exclude", ".git,skip", "--metadata-only", "*.pdf"]
         options_ps = ["-Exclude", ".git,skip", "-MetadataOnly", "*.pdf"]
-        reference = os.path.join(self.tmp, "py")
+        reference = self.out + "-py"
         self.assert_ok(run_py([self.root, "--out", reference] + options_py))
         self.assert_ok(self.census(exe, *options_ps))
         for name in COMPARED_OUTPUTS:

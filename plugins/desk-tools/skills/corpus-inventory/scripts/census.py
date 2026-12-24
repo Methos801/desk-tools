@@ -33,9 +33,9 @@ CENSUS_COLUMNS = [
 BINARY_SNIFF_BYTES = 8192
 BINARY_TOKEN_ESTIMATE = 50
 UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
-# A comma separates patterns unless a space or a bracket touches it, so that
-# "Smith, John*" stays whole and "[,]" still means a literal comma.
-LIST_COMMA = re.compile(r"(?<![\[\s]),(?![\]\s])")
+# A comma separates patterns unless it is inside [...] or a space touches it, so
+# that "Smith, John*" stays whole and "[,]" still means a literal comma.
+BRACKET_OR_LIST_COMMA = re.compile(r"\[[^\]]*\]|(?<!\s),(?!\s)")
 # Workspace files this script overwrites, and the ones derived from them.
 CENSUS_OUTPUTS = ("CORPUS_CENSUS.csv", "DIRECTORY_LEDGER.jsonl", "RELATIONSHIPS.jsonl",
                   "QUEUE.jsonl", "ARTIFACT_RECORDS.jsonl", "PROCESS_STATE.json")
@@ -62,7 +62,27 @@ def mtime_utc(st) -> str:
 
 
 def split_patterns(values):
-    return [p for value in values for p in LIST_COMMA.split(value) if p]
+    patterns = []
+    for value in values:
+        start = 0
+        for found in BRACKET_OR_LIST_COMMA.finditer(value):
+            if found.group() == ",":
+                patterns.append(value[start:found.start()])
+                start = found.end()
+        patterns.append(value[start:])
+    return [p for p in patterns if p]
+
+
+def same_folder(a: str, b: str) -> bool:
+    """True when two spellings name one folder (links, letter case, short names, drive aliases)."""
+    try:
+        first, second = os.stat(a), os.stat(b)
+    except OSError:
+        return False
+    if first.st_ino and second.st_ino:
+        return (first.st_ino, first.st_dev) == (second.st_ino, second.st_dev)
+    # Some network file systems report no file index; fall back to the resolved text.
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
 def matches(patterns, rel_path: str, name: str):
@@ -143,7 +163,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Deterministic corpus census (read-only on ROOT).")
     ap.add_argument("root", help="Source corpus root")
     ap.add_argument("--out", default=".inventory-manifest", help="Inventory workspace (default: ./.inventory-manifest)")
-    ap.add_argument("--exclude", action="append", default=[], help="Glob (* and ?) on relative path or name; recorded, not descended. Repeatable.")
+    ap.add_argument("--exclude", action="append", default=[], help="Glob (* and ?) on relative path or name; recorded, not descended. Repeatable, or comma-separated; write [,] for a comma inside a name.")
     ap.add_argument("--metadata-only", action="append", default=[], help="Glob; matching files (and files under matching dirs) get METADATA_ONLY. Repeatable.")
     ap.add_argument("--no-hash", action="store_true", help="Skip SHA-256 hashing")
     ap.add_argument("--max-hash-mb", type=int, default=100, help="Skip hashing files larger than this (default 100)")
@@ -162,21 +182,13 @@ def main() -> int:
     if not os.path.isdir(root):
         print(f"ERROR: root is not a directory: {root}", file=sys.stderr)
         return 2
-    if os.path.isdir(out) and os.path.samefile(root, out):
+    if same_folder(root, out):
         print(f"ERROR: --out must not be the source root, which is read-only: {out}", file=sys.stderr)
         return 2
     if os.path.exists(os.path.join(out, "CORPUS_CENSUS.csv")) and not args.force:
         print(f"ERROR: a census already exists in {out}. The census is frozen; use --force only to start a new run.", file=sys.stderr)
         return 2
     os.makedirs(os.path.join(out, "batches"), exist_ok=True)
-
-    out_rel = None
-    try:
-        rel_to_root = os.path.relpath(out, root)
-    except ValueError:
-        rel_to_root = None  # Windows: different drives, so the workspace is not inside ROOT
-    if rel_to_root is not None and rel_to_root != "." and not rel_to_root.startswith(".."):
-        out_rel = rel_to_root.replace(os.sep, "/")
 
     max_hash_bytes = args.max_hash_mb * 1024 * 1024
     rows = []       # census rows (dicts)
@@ -225,8 +237,8 @@ def main() -> int:
         excl = None
         if rel_path != ".":
             excl = matches(args.exclude, rel_path, name)
-            if out_rel is not None and rel_path == out_rel:
-                excl = excl or "inventory workspace"
+            if excl is None and same_folder(abs_path, out):
+                excl = "inventory workspace"
         if excl:
             note = f"excluded by rule: {excl}; not descended"
             row.update(census_status="EXCLUDED_BY_RULE", note=note)

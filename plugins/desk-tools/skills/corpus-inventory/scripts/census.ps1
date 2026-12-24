@@ -124,12 +124,21 @@ function Format-Mtime([datetime]$utc) {
     return $utc.ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
-# A comma separates patterns unless a space or a bracket touches it, so that
-# "Smith, John*" stays whole and "[,]" still means a literal comma. Needed because
-# "powershell -File" delivers "-Exclude a,b" as the single string "a,b".
+# A comma separates patterns unless it is inside [...] or a space touches it, so
+# that "Smith, John*" stays whole and "[,]" still means a literal comma. Needed
+# because "powershell -File" delivers "-Exclude a,b" as the single string "a,b".
 function Split-Patterns([string[]]$values) {
     foreach ($value in $values) {
-        foreach ($p in [regex]::Split($value, '(?<![\[\s]),(?![\]\s])')) { if ($p) { $p } }
+        $start = 0
+        $parts = New-Object System.Collections.Generic.List[string]
+        foreach ($found in [regex]::Matches($value, '\[[^\]]*\]|(?<!\s),(?!\s)')) {
+            if ($found.Value -eq ',') {
+                $parts.Add($value.Substring($start, $found.Index - $start))
+                $start = $found.Index + 1
+            }
+        }
+        $parts.Add($value.Substring($start))
+        foreach ($p in $parts) { if ($p) { $p } }
     }
 }
 
@@ -166,7 +175,8 @@ function Get-LinkTarget($fsi) {
 
 # Follow symlinks and junctions in every part of a path, so two spellings of one folder compare equal.
 function Resolve-LinkedPath([string]$path) {
-    $current = $path
+    # Windows PowerShell 5.1 expands short names (RUNNER~1) here, so do it to every path alike.
+    $current = [System.IO.Path]::GetFullPath($path)
     for ($pass = 0; $pass -lt 40; $pass++) {
         $start = [System.IO.Path]::GetPathRoot($current)
         $built = $start
@@ -187,7 +197,30 @@ function Resolve-LinkedPath([string]$path) {
         $current = $built
         if (-not $changed) { break }
     }
-    return $current.TrimEnd('\', '/')
+    if ($current.Length -gt [System.IO.Path]::GetPathRoot($current).Length) { $current = $current.TrimEnd('\', '/') }
+    return $current
+}
+
+# One folder can have spellings that text comparison misses (letter case, a mapped
+# or substituted drive). Its times and the names it holds are the same under each.
+function Get-FolderTimes([System.IO.DirectoryInfo]$info) {
+    return "$($info.CreationTimeUtc.Ticks)|$($info.LastWriteTimeUtc.Ticks)"
+}
+
+function Get-FolderNames([System.IO.DirectoryInfo]$info) {
+    $names = [string[]]@($info.GetFileSystemInfos() | ForEach-Object { $_.Name })
+    [System.Array]::Sort($names, [System.StringComparer]::Ordinal)
+    return ($names -join '/')
+}
+
+function Test-SameContents([string]$a, [string]$b) {
+    try {
+        $first = New-Object System.IO.DirectoryInfo $a
+        $second = New-Object System.IO.DirectoryInfo $b
+        if (-not ($first.Exists -and $second.Exists)) { return $false }
+        if ((Get-FolderTimes $first) -cne (Get-FolderTimes $second)) { return $false }
+        return ((Get-FolderNames $first) -ceq (Get-FolderNames $second))
+    } catch { return $false }
 }
 
 # Copy inventory files that are about to be overwritten. Returns the backup folder, or nothing.
@@ -261,7 +294,9 @@ foreach ($v in @('rootFull', 'outFull')) {
 if (-not [System.IO.Directory]::Exists($rootFull)) {
     [Console]::Error.WriteLine("ERROR: root is not a directory: $rootFull"); exit 2
 }
-if ([string]::Equals((Resolve-LinkedPath $rootFull), (Resolve-LinkedPath $outFull), $cmp)) {
+$rootReal = Resolve-LinkedPath $rootFull
+$outReal = Resolve-LinkedPath $outFull
+if ([string]::Equals($rootReal, $outReal, $cmp) -or (Test-SameContents $rootReal $outReal)) {
     [Console]::Error.WriteLine("ERROR: -Out must not be the source root, which is read-only: $outFull"); exit 2
 }
 if ([System.IO.File]::Exists([System.IO.Path]::Combine($outFull, 'CORPUS_CENSUS.csv')) -and -not $Force) {
@@ -269,9 +304,14 @@ if ([System.IO.File]::Exists([System.IO.Path]::Combine($outFull, 'CORPUS_CENSUS.
 }
 [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($outFull, 'batches'))
 
+# The workspace exists now, so resolve it again before looking for it inside the source.
+$outReal = Resolve-LinkedPath $outFull
 $outRel = $null
-$rootPrefix = $rootFull.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
-if ($outFull.StartsWith($rootPrefix, $cmp)) { $outRel = $outFull.Substring($rootPrefix.Length).Replace('\', '/') }
+$rootPrefix = $rootReal.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+if ($outReal.StartsWith($rootPrefix, $cmp)) { $outRel = $outReal.Substring($rootPrefix.Length).Replace('\', '/') }
+$outInfo = New-Object System.IO.DirectoryInfo $outReal
+$outTimes = Get-FolderTimes $outInfo
+$outNames = Get-FolderNames $outInfo
 
 $maxHashBytes = [long]$MaxHashMB * 1024 * 1024
 $rows = New-Object System.Collections.Generic.List[object]
@@ -314,7 +354,16 @@ while ($stack.Count -gt 0) {
     $excl = $null
     if ($relPath -ne '.') {
         $excl = Test-Match $Exclude $relPath $name
-        if ($null -ne $outRel -and $relPath -eq $outRel -and -not $excl) { $excl = 'inventory workspace' }
+        if (-not $excl) {
+            $isWorkspace = ($null -ne $outRel -and $relPath -ceq $outRel)
+            if (-not $isWorkspace) {
+                try {
+                    $here = New-Object System.IO.DirectoryInfo $absPath
+                    $isWorkspace = (Get-FolderTimes $here) -ceq $outTimes -and (Get-FolderNames $here) -ceq $outNames
+                } catch { $isWorkspace = $false }
+            }
+            if ($isWorkspace) { $excl = 'inventory workspace' }
+        }
     }
     if ($excl) {
         $note = "excluded by rule: $excl; not descended"

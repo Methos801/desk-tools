@@ -239,8 +239,9 @@ class PythonTests(TreeCase):
         self.file("a.txt")
         census = load_census_module()
         argv = ["census.py", self.root, "--out", self.out]
-        # On Windows os.path.relpath raises ValueError across drives. Simulate that here;
-        # WindowsDriveTests exercises it for real.
+        # On Windows os.path.relpath raises ValueError across drives, which stopped the census.
+        # It is no longer called; this guards against that returning. WindowsDriveTests
+        # exercises two drives for real.
         with mock.patch.object(census.os.path, "relpath", side_effect=ValueError("path is on mount")), \
                 mock.patch.object(sys, "argv", argv), mock.patch("builtins.print"):
             self.assertEqual(census.main(), 0)

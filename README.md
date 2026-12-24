@@ -2,7 +2,7 @@
 
 Ask a question, compare two documents, or leave a teammate a review they can finish. Desk Tools 0.5.6 includes [12 agents](plugins/desk-tools/com.github.copilot/agents) and [11 skills](plugins/desk-tools/skills) for GitHub Copilot.
 
-**Fixed in 0.5.6** · The [corpus inventory](plugins/desk-tools/skills/corpus-inventory/SKILL.md) census applies comma-separated exclusions, reads a source on another Windows drive, treats UTF-16 text with a byte-order mark as text, backs up earlier inventory files before overwriting them and refuses to write into the source root.
+**Fixed in 0.5.6** · The [corpus inventory](plugins/desk-tools/skills/corpus-inventory/SKILL.md) census applies comma-separated exclusions, reads a source on another Windows drive, treats UTF-16 text with a byte-order mark as text, backs up earlier inventory files before overwriting them and refuses to write into the source root. [Desk Chat](#use-desk-chat) no longer has folder search, keeps private details out of web lookups and says when it has no search tool.
 
 **New in 0.5.5** · [Desk Chat](#use-desk-chat) is an optional general chat agent for everyday questions, short explanations and brainstorming.
 
@@ -38,7 +38,9 @@ copilot --plugin-dir "$plugin" --agent desk-tools:desk-chat
 
 > A delivery has moved from Tuesday to Thursday. Give me three one-sentence ways to tell the customer. Use only those facts.
 
-Desk Chat answers in the conversation. It can consult a file you name or look up a fact. Its tool list omits shell and edit access. The host controls permissions. For setup or changes to a project, switch to `desk-general` or `desk-code-fast`.
+Desk Chat answers in the conversation. It can consult a file you name or look up a fact. Its tool list omits shell access, edit access and folder search. The host controls permissions. For setup or changes to a project, switch to `desk-general` or `desk-code-fast`.
+
+To run Desk Chat on a model on your own computer, see [Desk Chat on a local model](docs/local-models.md).
 
 Prefer to stay in your current conversation? Ask Copilot to use the existing [fast-desk](plugins/desk-tools/skills/fast-desk/SKILL.md) skill for a focused answer.
 

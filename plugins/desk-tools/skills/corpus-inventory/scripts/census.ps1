@@ -9,7 +9,8 @@
 
   Output is byte-identical to census.py for the same tree and options, except
   PROCESS_STATE.json (timestamps and absolute paths). Works on Windows
-  PowerShell 5.1 and PowerShell 7+ (Windows, macOS, Linux). Never modifies -Root.
+  PowerShell 5.1 and PowerShell 7+ (Windows, macOS, Linux). Never modifies -Root,
+  except for a workspace you place in a subfolder of it.
 
 .EXAMPLE
   ./census.ps1 -Root C:\matters\corpus -Out .inventory-manifest -Exclude .git,node_modules
@@ -35,6 +36,11 @@ $CensusColumns = @('item_id', 'item_type', 'path', 'parent_id', 'name', 'ext', '
 $BinarySniffBytes = 8192
 $BinaryTokenEstimate = 50
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+# Workspace files this script overwrites, and the ones derived from them.
+$CensusOutputs = @('CORPUS_CENSUS.csv', 'DIRECTORY_LEDGER.jsonl', 'RELATIONSHIPS.jsonl',
+    'QUEUE.jsonl', 'ARTIFACT_RECORDS.jsonl', 'PROCESS_STATE.json')
+$DerivedOutputs = @('MANIFEST.md', 'GLOSSARY.md', 'CORPUS_OVERVIEW.md', 'RUN_REPORT.md',
+    'RECONCILE_REPORT.json')
 
 function Write-Stdout([string]$text) {
     $bytes = $Utf8NoBom.GetBytes($text)
@@ -118,6 +124,15 @@ function Format-Mtime([datetime]$utc) {
     return $utc.ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
+# A comma separates patterns unless a space or a bracket touches it, so that
+# "Smith, John*" stays whole and "[,]" still means a literal comma. Needed because
+# "powershell -File" delivers "-Exclude a,b" as the single string "a,b".
+function Split-Patterns([string[]]$values) {
+    foreach ($value in $values) {
+        foreach ($p in [regex]::Split($value, '(?<![\[\s]),(?![\]\s])')) { if ($p) { $p } }
+    }
+}
+
 function Test-Match([string[]]$patterns, [string]$relPath, [string]$name) {
     foreach ($p in $patterns) {
         if ($relPath -clike $p -or $name -clike $p) { return $p }
@@ -149,6 +164,52 @@ function Get-LinkTarget($fsi) {
     return ''
 }
 
+# Follow symlinks and junctions in every part of a path, so two spellings of one folder compare equal.
+function Resolve-LinkedPath([string]$path) {
+    $current = $path
+    for ($pass = 0; $pass -lt 40; $pass++) {
+        $start = [System.IO.Path]::GetPathRoot($current)
+        $built = $start
+        $changed = $false
+        foreach ($part in $current.Substring($start.Length).Split([char[]]@('\', '/'), [System.StringSplitOptions]::RemoveEmptyEntries)) {
+            $built = [System.IO.Path]::Combine($built, $part)
+            if ($changed -or -not [System.IO.Directory]::Exists($built)) { continue }
+            $info = New-Object System.IO.DirectoryInfo $built
+            if (-not (Test-IsLink $info)) { continue }
+            $target = Get-LinkTarget $info
+            if (-not $target) { continue }
+            if (-not [System.IO.Path]::IsPathRooted($target)) {
+                $target = [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($built), $target)
+            }
+            $built = [System.IO.Path]::GetFullPath($target)
+            $changed = $true
+        }
+        $current = $built
+        if (-not $changed) { break }
+    }
+    return $current.TrimEnd('\', '/')
+}
+
+# Copy inventory files that are about to be overwritten. Returns the backup folder, or nothing.
+function Backup-PreviousRun([string]$dir) {
+    $existing = @($CensusOutputs | Where-Object { [System.IO.File]::Exists([System.IO.Path]::Combine($dir, $_)) })
+    if ($existing.Count -eq 0) { return $null }
+    $stamp = [datetime]::UtcNow.ToString('yyyyMMddTHHmmssZ', [System.Globalization.CultureInfo]::InvariantCulture)
+    $base = [System.IO.Path]::Combine($dir, 'backup', $stamp)
+    $dest = $base
+    $attempt = 1
+    while ([System.IO.Directory]::Exists($dest)) {
+        $attempt++
+        $dest = "$base-$attempt"
+    }
+    [void][System.IO.Directory]::CreateDirectory($dest)
+    foreach ($name in ($CensusOutputs + $DerivedOutputs)) {
+        $source = [System.IO.Path]::Combine($dir, $name)
+        if ([System.IO.File]::Exists($source)) { [System.IO.File]::Copy($source, [System.IO.Path]::Combine($dest, $name)) }
+    }
+    return $dest
+}
+
 function Get-SniffAndHash([string]$path, [bool]$wantHash) {
     $binary = $false
     $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
@@ -160,7 +221,13 @@ function Get-SniffAndHash([string]$path, [bool]$wantHash) {
             if ($n -le 0) { break }
             $total += $n
         }
-        for ($i = 0; $i -lt $total; $i++) { if ($buf[$i] -eq 0) { $binary = $true; break } }
+        # A zero byte means binary, except in UTF-16 text that starts with a byte-order mark.
+        $utf16 = $total -ge 2 -and (($buf[0] -eq 0xFF -and $buf[1] -eq 0xFE) -or ($buf[0] -eq 0xFE -and $buf[1] -eq 0xFF))
+        if ($utf16) {
+            for ($i = 2; ($i + 1) -lt $total; $i += 2) { if ($buf[$i] -eq 0 -and $buf[$i + 1] -eq 0) { $binary = $true; break } }
+        } else {
+            for ($i = 0; $i -lt $total; $i++) { if ($buf[$i] -eq 0) { $binary = $true; break } }
+        }
         $digest = ''
         if ($wantHash) {
             [void]$fs.Seek(0, [System.IO.SeekOrigin]::Begin)
@@ -178,6 +245,12 @@ function New-Row {
     return $r
 }
 
+$Exclude = @(Split-Patterns $Exclude)
+$MetadataOnly = @(Split-Patterns $MetadataOnly)
+$isWin = ([System.IO.Path]::DirectorySeparatorChar -eq '\')
+$cmp = [System.StringComparison]::Ordinal
+if ($isWin) { $cmp = [System.StringComparison]::OrdinalIgnoreCase }
+
 $rootFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Root)
 $outFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
 foreach ($v in @('rootFull', 'outFull')) {
@@ -188,14 +261,14 @@ foreach ($v in @('rootFull', 'outFull')) {
 if (-not [System.IO.Directory]::Exists($rootFull)) {
     [Console]::Error.WriteLine("ERROR: root is not a directory: $rootFull"); exit 2
 }
+if ([string]::Equals((Resolve-LinkedPath $rootFull), (Resolve-LinkedPath $outFull), $cmp)) {
+    [Console]::Error.WriteLine("ERROR: -Out must not be the source root, which is read-only: $outFull"); exit 2
+}
 if ([System.IO.File]::Exists([System.IO.Path]::Combine($outFull, 'CORPUS_CENSUS.csv')) -and -not $Force) {
     [Console]::Error.WriteLine("ERROR: a census already exists in $outFull. The census is frozen; use -Force only to start a new run."); exit 2
 }
 [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($outFull, 'batches'))
 
-$isWin = ([System.IO.Path]::DirectorySeparatorChar -eq '\')
-$cmp = [System.StringComparison]::Ordinal
-if ($isWin) { $cmp = [System.StringComparison]::OrdinalIgnoreCase }
 $outRel = $null
 $rootPrefix = $rootFull.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
 if ($outFull.StartsWith($rootPrefix, $cmp)) { $outRel = $outFull.Substring($rootPrefix.Length).Replace('\', '/') }
@@ -389,6 +462,8 @@ foreach ($r in $rows) {
     $fields = foreach ($c in $CensusColumns) { ConvertTo-CsvField $r[$c] }
     [void]$sb.Append(($fields -join ',') + "`n")
 }
+$savedTo = Backup-PreviousRun $outFull
+if ($savedTo) { [Console]::Error.WriteLine("Previous inventory files copied to $savedTo") }
 Write-Utf8 'CORPUS_CENSUS.csv' $sb.ToString()
 
 function Write-Jsonl([string]$fileName, $items) {

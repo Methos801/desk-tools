@@ -7,7 +7,8 @@ plus empty record files into the inventory workspace.
 
 Output is byte-identical to census.ps1 for the same tree and options, except
 PROCESS_STATE.json (timestamps and absolute paths). Python 3.8+, standard
-library only. Never modifies anything under ROOT.
+library only. Never modifies anything under ROOT, except for a workspace you
+place in a subfolder of it.
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ import fnmatch
 import hashlib
 import json
 import os
+import re
+import shutil
 import stat
 import sys
 
@@ -29,6 +32,15 @@ CENSUS_COLUMNS = [
 ]
 BINARY_SNIFF_BYTES = 8192
 BINARY_TOKEN_ESTIMATE = 50
+UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
+# A comma separates patterns unless a space or a bracket touches it, so that
+# "Smith, John*" stays whole and "[,]" still means a literal comma.
+LIST_COMMA = re.compile(r"(?<![\[\s]),(?![\]\s])")
+# Workspace files this script overwrites, and the ones derived from them.
+CENSUS_OUTPUTS = ("CORPUS_CENSUS.csv", "DIRECTORY_LEDGER.jsonl", "RELATIONSHIPS.jsonl",
+                  "QUEUE.jsonl", "ARTIFACT_RECORDS.jsonl", "PROCESS_STATE.json")
+DERIVED_OUTPUTS = ("MANIFEST.md", "GLOSSARY.md", "CORPUS_OVERVIEW.md", "RUN_REPORT.md",
+                   "RECONCILE_REPORT.json")
 
 
 def dumps(obj) -> str:
@@ -47,6 +59,10 @@ def ext_of(name: str) -> str:
 def mtime_utc(st) -> str:
     t = _dt.datetime.fromtimestamp(int(st.st_mtime), tz=_dt.timezone.utc)
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def split_patterns(values):
+    return [p for value in values for p in LIST_COMMA.split(value) if p]
 
 
 def matches(patterns, rel_path: str, name: str):
@@ -79,6 +95,13 @@ def is_cloud_placeholder(st) -> bool:
     return bool(attrs & (FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS))
 
 
+def looks_binary(head: bytes) -> bool:
+    """A zero byte means binary, except in UTF-16 text that starts with a byte-order mark."""
+    if head.startswith(UTF16_BOMS):
+        return any(head[i:i + 2] == b"\x00\x00" for i in range(2, len(head) - 1, 2))
+    return b"\x00" in head
+
+
 def sniff_and_hash(path: str, want_hash: bool):
     """Return (likely_binary, sha256_hex_or_empty)."""
     h = hashlib.sha256() if want_hash else None
@@ -90,12 +113,30 @@ def sniff_and_hash(path: str, want_hash: bool):
             if not chunk:
                 break
             if first:
-                binary = b"\x00" in chunk[:BINARY_SNIFF_BYTES]
+                binary = looks_binary(chunk[:BINARY_SNIFF_BYTES])
                 first = False
             if h is None:
                 break
             h.update(chunk)
     return binary, (h.hexdigest() if h is not None else "")
+
+
+def backup_previous_run(out: str):
+    """Copy inventory files that are about to be overwritten. Return the backup folder, or None."""
+    if not any(os.path.isfile(os.path.join(out, n)) for n in CENSUS_OUTPUTS):
+        return None
+    stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    base = os.path.join(out, "backup", stamp)
+    dest, attempt = base, 1
+    while os.path.exists(dest):
+        attempt += 1
+        dest = f"{base}-{attempt}"
+    os.makedirs(dest)
+    for name in CENSUS_OUTPUTS + DERIVED_OUTPUTS:
+        source = os.path.join(out, name)
+        if os.path.isfile(source):
+            shutil.copy2(source, os.path.join(dest, name))
+    return dest
 
 
 def main() -> int:
@@ -109,6 +150,8 @@ def main() -> int:
     ap.add_argument("--batch-tokens", type=int, default=12000, help="Approximate source tokens per queue batch (default 12000 for 32K sessions)")
     ap.add_argument("--force", action="store_true", help="Overwrite an existing census in --out")
     args = ap.parse_args()
+    args.exclude = split_patterns(args.exclude)
+    args.metadata_only = split_patterns(args.metadata_only)
     try:
         sys.stdout.reconfigure(encoding="utf-8")  # Windows pipes default to a legacy code page
     except (AttributeError, ValueError):
@@ -119,14 +162,20 @@ def main() -> int:
     if not os.path.isdir(root):
         print(f"ERROR: root is not a directory: {root}", file=sys.stderr)
         return 2
+    if os.path.isdir(out) and os.path.samefile(root, out):
+        print(f"ERROR: --out must not be the source root, which is read-only: {out}", file=sys.stderr)
+        return 2
     if os.path.exists(os.path.join(out, "CORPUS_CENSUS.csv")) and not args.force:
         print(f"ERROR: a census already exists in {out}. The census is frozen; use --force only to start a new run.", file=sys.stderr)
         return 2
     os.makedirs(os.path.join(out, "batches"), exist_ok=True)
 
     out_rel = None
-    rel_to_root = os.path.relpath(out, root)
-    if rel_to_root != "." and not rel_to_root.startswith(".."):
+    try:
+        rel_to_root = os.path.relpath(out, root)
+    except ValueError:
+        rel_to_root = None  # Windows: different drives, so the workspace is not inside ROOT
+    if rel_to_root is not None and rel_to_root != "." and not rel_to_root.startswith(".."):
         out_rel = rel_to_root.replace(os.sep, "/")
 
     max_hash_bytes = args.max_hash_mb * 1024 * 1024
@@ -292,6 +341,10 @@ def main() -> int:
             batch.append(fid)
             tokens += est
         flush(batch, tokens)
+
+    saved_to = backup_previous_run(out)
+    if saved_to:
+        print(f"Previous inventory files copied to {saved_to}", file=sys.stderr)
 
     with open(os.path.join(out, "CORPUS_CENSUS.csv"), "w", encoding="utf-8", newline="", errors="backslashreplace") as f:
         w = csv.writer(f, lineterminator="\n")

@@ -1,0 +1,37 @@
+name: Inventory script tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.x"
+            shells: pwsh
+          - os: windows-latest
+            python: "3.x"
+            shells: powershell,pwsh
+          - os: windows-latest
+            python: "3.8"
+            shells: powershell,pwsh
+    env:
+      DESK_PS: ${{ matrix.shells }}
+      DESK_REQUIRE_PS: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -v

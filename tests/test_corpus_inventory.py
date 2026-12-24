@@ -112,6 +112,16 @@ def load_census_module():
     return module
 
 
+def case_sensitive(folder):
+    probe = os.path.join(folder, "case-probe")
+    with open(probe, "wb"):
+        pass
+    try:
+        return not os.path.exists(probe.upper())
+    finally:
+        os.remove(probe)
+
+
 class TreeCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="desk-inv-")
@@ -125,6 +135,20 @@ class TreeCase(unittest.TestCase):
 
     def assert_ok(self, result):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def link(self, target, name):
+        """Make a directory link, or skip the test where links are not allowed."""
+        try:
+            os.symlink(target, name, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("cannot create a symlink here")
+        return name
+
+    def assert_workspace_excluded(self, out, path="ws"):
+        rows = census_rows(out)
+        self.assertEqual(rows[path]["census_status"], "EXCLUDED_BY_RULE")
+        self.assertEqual([p for p in rows if p.startswith(path + "/")], [])
+        self.assertIn("a.txt", rows)
 
 
 class PythonTests(TreeCase):
@@ -169,6 +193,46 @@ class PythonTests(TreeCase):
         rows = census_rows(self.out)
         self.assertEqual(rows["a,b.txt"]["census_status"], "EXCLUDED_BY_RULE")
         self.assertEqual(rows["a"]["census_status"], "UNSEEN")
+
+    def test_comma_inside_brackets_is_not_split(self):
+        for name in ("a.txt", "b.txt", "c.txt", "d.txt"):
+            self.file(name)
+        self.assert_ok(self.census("--exclude", "[a,b].txt,c.txt"))
+        rows = census_rows(self.out)
+        excluded = sorted(p for p, r in rows.items() if r["census_status"] == "EXCLUDED_BY_RULE")
+        self.assertEqual(excluded, ["a.txt", "b.txt", "c.txt"])
+
+    # A workspace inside the source stays excluded however the two paths are spelled.
+    def test_workspace_is_excluded_when_root_is_given_through_a_link(self):
+        self.file("a.txt")
+        alias = self.link(self.root, os.path.join(self.tmp, "alias"))
+        inside = os.path.join(self.root, "ws")
+        self.assert_ok(run_py([alias, "--out", inside]))
+        self.assert_ok(run_py([alias, "--out", inside, "--force"]))
+        self.assert_workspace_excluded(inside)
+
+    def test_workspace_is_excluded_when_out_is_given_through_a_link(self):
+        self.file("a.txt")
+        alias = self.link(self.root, os.path.join(self.tmp, "alias"))
+        inside = os.path.join(alias, "ws")
+        self.assert_ok(self.census(out=inside))
+        self.assert_ok(self.census("--force", out=inside))
+        self.assert_workspace_excluded(inside)
+
+    def test_workspace_whose_name_starts_with_two_dots_is_excluded(self):
+        self.file("a.txt")
+        inside = os.path.join(self.root, "..ws")
+        self.assert_ok(self.census(out=inside))
+        self.assert_workspace_excluded(inside, "..ws")
+
+    def test_folder_differing_only_in_case_from_the_workspace_is_kept(self):
+        if not case_sensitive(self.tmp):
+            self.skipTest("file system ignores case")
+        self.file("a.txt")
+        self.file("WS/keep.txt")
+        inside = os.path.join(self.root, "ws")
+        self.assert_ok(self.census(out=inside))
+        self.assertIn("WS/keep.txt", census_rows(inside))
 
     # Finding 2: source and workspace on different Windows drives.
     def test_workspace_on_another_drive_does_not_crash(self):
@@ -324,6 +388,50 @@ class PowerShellTests(TreeCase):
         self.assertEqual(rows["a"]["census_status"], "UNSEEN")
 
     @per_shell
+    def test_comma_inside_brackets_is_not_split(self, exe):
+        for name in ("a.txt", "b.txt", "c.txt", "d.txt"):
+            self.file(name)
+        self.assert_ok(self.census(exe, "-Exclude", "[a,b].txt,c.txt"))
+        rows = census_rows(self.out)
+        excluded = sorted(p for p, r in rows.items() if r["census_status"] == "EXCLUDED_BY_RULE")
+        self.assertEqual(excluded, ["a.txt", "b.txt", "c.txt"])
+
+    @per_shell
+    def test_workspace_is_excluded_when_root_is_given_through_a_link(self, exe):
+        self.file("a.txt")
+        alias = self.link(self.root, self.out + "-alias")
+        inside = os.path.join(self.root, "ws")
+        self.assert_ok(run_ps_file(exe, ["-Root", alias, "-Out", inside]))
+        self.assert_ok(run_ps_file(exe, ["-Root", alias, "-Out", inside, "-Force"]))
+        self.assert_workspace_excluded(inside)
+
+    @per_shell
+    def test_workspace_is_excluded_when_out_is_given_through_a_link(self, exe):
+        self.file("a.txt")
+        alias = self.link(self.root, self.out + "-alias")
+        inside = os.path.join(alias, "ws")
+        self.assert_ok(self.census(exe, out=inside))
+        self.assert_ok(self.census(exe, "-Force", out=inside))
+        self.assert_workspace_excluded(inside)
+
+    @per_shell
+    def test_workspace_whose_name_starts_with_two_dots_is_excluded(self, exe):
+        self.file("a.txt")
+        inside = os.path.join(self.root, "..ws")
+        self.assert_ok(self.census(exe, out=inside))
+        self.assert_workspace_excluded(inside, "..ws")
+
+    @per_shell
+    def test_folder_differing_only_in_case_from_the_workspace_is_kept(self, exe):
+        if not case_sensitive(self.tmp):
+            self.skipTest("file system ignores case")
+        self.file("a.txt")
+        self.file("WS/keep.txt")
+        inside = os.path.join(self.root, "ws")
+        self.assert_ok(self.census(exe, out=inside))
+        self.assertIn("WS/keep.txt", census_rows(inside))
+
+    @per_shell
     def test_utf16_text_with_bom_is_not_binary(self, exe):
         text = "Deposition notes.\r\n" * 20
         self.file("le.txt", b"\xff\xfe" + text.encode("utf-16-le"))
@@ -394,11 +502,7 @@ class PowerShellTests(TreeCase):
     @per_shell
     def test_out_linked_to_root_is_refused(self, exe):
         self.file("a.txt")
-        alias = os.path.join(self.tmp, "alias")
-        try:
-            os.symlink(self.root, alias, target_is_directory=True)
-        except (OSError, NotImplementedError):
-            self.skipTest("cannot create a symlink here")
+        alias = self.link(self.root, self.out + "-alias")
         before = listing(self.root)
         result = self.census(exe, out=alias)
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
@@ -445,6 +549,30 @@ class WindowsDriveTests(TreeCase):
         if self.drive is None:
             self.skipTest("could not map a drive letter")
         self.addCleanup(subprocess.run, ["subst", self.drive, "/d"], capture_output=True)
+
+    def assert_drive_refused(self, result):
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("source root", result.stderr)
+        self.assertEqual(listing(self.root), ["a.txt"])
+
+    def test_python_refuses_the_source_under_another_drive_letter(self):
+        self.assert_drive_refused(run_py([self.root, "--out", self.drive + "\\"]))
+
+    def test_powershell_refuses_the_source_under_another_drive_letter(self):
+        self.assertTrue(POWERSHELLS, "no PowerShell was found")
+        for exe in POWERSHELLS:
+            with self.subTest(shell=exe):
+                self.assert_drive_refused(run_ps_file(exe, ["-Root", self.root, "-Out", self.drive + "\\"]))
+
+    def test_workspace_under_another_drive_letter_is_excluded(self):
+        inside = self.drive + "\\ws"
+        commands = [("python", lambda: run_py([self.root, "--out", inside, "--force"]))]
+        for exe in POWERSHELLS:
+            commands.append((exe, lambda exe=exe: run_ps_file(exe, ["-Root", self.root, "-Out", inside, "-Force"])))
+        for name, command in commands:
+            with self.subTest(runner=name):
+                self.assert_ok(command())
+                self.assert_workspace_excluded(os.path.join(self.root, "ws"))
 
     def test_python(self):
         self.assert_ok(run_py([self.drive + "\\", "--out", self.out]))

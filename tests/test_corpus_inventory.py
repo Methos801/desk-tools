@@ -202,6 +202,14 @@ class PythonTests(TreeCase):
         excluded = sorted(p for p, r in rows.items() if r["census_status"] == "EXCLUDED_BY_RULE")
         self.assertEqual(excluded, ["a.txt", "b.txt", "c.txt"])
 
+    def test_comma_in_a_class_that_starts_with_a_bracket_is_not_split(self):
+        self.file("a,b.txt")
+        self.file("ab.txt")
+        self.assert_ok(self.census("--exclude", "a[],]b.txt"))
+        rows = census_rows(self.out)
+        self.assertEqual(rows["a,b.txt"]["census_status"], "EXCLUDED_BY_RULE")
+        self.assertEqual(rows["ab.txt"]["census_status"], "UNSEEN")
+
     # A workspace inside the source stays excluded however the two paths are spelled.
     def test_workspace_is_excluded_when_root_is_given_through_a_link(self):
         self.file("a.txt")
@@ -431,6 +439,17 @@ class PowerShellTests(TreeCase):
         inside = os.path.join(self.root, "ws")
         self.assert_ok(self.census(exe, out=inside))
         self.assertIn("WS/keep.txt", census_rows(inside))
+
+    @per_shell
+    def test_folder_that_only_looks_like_the_workspace_is_kept(self, exe):
+        # A soft hyphen is invisible to language-aware comparison, so these two names "match" there.
+        self.file("a.txt")
+        self.file("i\u00adnv/keep.txt")
+        inside = os.path.join(self.root, "inv")
+        self.assert_ok(self.census(exe, out=inside))
+        rows = census_rows(inside)
+        self.assertEqual(rows["inv"]["census_status"], "EXCLUDED_BY_RULE")
+        self.assertIn("i\u00adnv/keep.txt", rows)
 
     @per_shell
     def test_utf16_text_with_bom_is_not_binary(self, exe):

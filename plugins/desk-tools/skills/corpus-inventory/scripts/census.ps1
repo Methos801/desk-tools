@@ -131,7 +131,7 @@ function Split-Patterns([string[]]$values) {
     foreach ($value in $values) {
         $start = 0
         $parts = New-Object System.Collections.Generic.List[string]
-        foreach ($found in [regex]::Matches($value, '\[[^\]]*\]|(?<!\s),(?!\s)')) {
+        foreach ($found in [regex]::Matches($value, '\[!?\]?[^\]]*\]|(?<!\s),(?!\s)')) {
             if ($found.Value -eq ',') {
                 $parts.Add($value.Substring($start, $found.Index - $start))
                 $start = $found.Index + 1
@@ -203,6 +203,11 @@ function Resolve-LinkedPath([string]$path) {
 
 # One folder can have spellings that text comparison misses (letter case, a mapped
 # or substituted drive). Its times and the names it holds are the same under each.
+# -eq and -ceq compare by language rules, which treat some different names as equal.
+function Test-Ordinal([string]$a, [string]$b) {
+    return [string]::Equals($a, $b, [System.StringComparison]::Ordinal)
+}
+
 function Get-FolderTimes([System.IO.DirectoryInfo]$info) {
     return "$($info.CreationTimeUtc.Ticks)|$($info.LastWriteTimeUtc.Ticks)"
 }
@@ -218,8 +223,8 @@ function Test-SameContents([string]$a, [string]$b) {
         $first = New-Object System.IO.DirectoryInfo $a
         $second = New-Object System.IO.DirectoryInfo $b
         if (-not ($first.Exists -and $second.Exists)) { return $false }
-        if ((Get-FolderTimes $first) -cne (Get-FolderTimes $second)) { return $false }
-        return ((Get-FolderNames $first) -ceq (Get-FolderNames $second))
+        if (-not (Test-Ordinal (Get-FolderTimes $first) (Get-FolderTimes $second))) { return $false }
+        return (Test-Ordinal (Get-FolderNames $first) (Get-FolderNames $second))
     } catch { return $false }
 }
 
@@ -355,11 +360,11 @@ while ($stack.Count -gt 0) {
     if ($relPath -ne '.') {
         $excl = Test-Match $Exclude $relPath $name
         if (-not $excl) {
-            $isWorkspace = ($null -ne $outRel -and $relPath -ceq $outRel)
+            $isWorkspace = ($null -ne $outRel -and (Test-Ordinal $relPath $outRel))
             if (-not $isWorkspace) {
                 try {
                     $here = New-Object System.IO.DirectoryInfo $absPath
-                    $isWorkspace = (Get-FolderTimes $here) -ceq $outTimes -and (Get-FolderNames $here) -ceq $outNames
+                    $isWorkspace = (Test-Ordinal (Get-FolderTimes $here) $outTimes) -and (Test-Ordinal (Get-FolderNames $here) $outNames)
                 } catch { $isWorkspace = $false }
             }
             if ($isWorkspace) { $excl = 'inventory workspace' }

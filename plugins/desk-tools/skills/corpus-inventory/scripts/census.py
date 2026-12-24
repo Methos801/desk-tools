@@ -35,7 +35,7 @@ BINARY_TOKEN_ESTIMATE = 50
 UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
 # A comma separates patterns unless it is inside [...] or a space touches it, so
 # that "Smith, John*" stays whole and "[,]" still means a literal comma.
-BRACKET_OR_LIST_COMMA = re.compile(r"\[[^\]]*\]|(?<!\s),(?!\s)")
+BRACKET_OR_LIST_COMMA = re.compile(r"\[!?\]?[^\]]*\]|(?<!\s),(?!\s)")
 # Workspace files this script overwrites, and the ones derived from them.
 CENSUS_OUTPUTS = ("CORPUS_CENSUS.csv", "DIRECTORY_LEDGER.jsonl", "RELATIONSHIPS.jsonl",
                   "QUEUE.jsonl", "ARTIFACT_RECORDS.jsonl", "PROCESS_STATE.json")

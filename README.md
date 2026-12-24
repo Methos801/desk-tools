@@ -1,6 +1,8 @@
 # Desk Tools for GitHub Copilot
 
-Ask a question, compare two documents, or leave a teammate a review they can finish. Desk Tools 0.5.5 includes [12 agents](plugins/desk-tools/com.github.copilot/agents) and [11 skills](plugins/desk-tools/skills) for GitHub Copilot.
+Ask a question, compare two documents, or leave a teammate a review they can finish. Desk Tools 0.5.6 includes [12 agents](plugins/desk-tools/com.github.copilot/agents) and [11 skills](plugins/desk-tools/skills) for GitHub Copilot.
+
+**Fixed in 0.5.6** · The [corpus inventory](plugins/desk-tools/skills/corpus-inventory/SKILL.md) census applies comma-separated exclusions, reads a source on another Windows drive, treats UTF-16 text with a byte-order mark as text, backs up earlier inventory files before overwriting them and refuses to write into the source root. [Desk Chat](#use-desk-chat) no longer has folder search, keeps private details out of web lookups and says when it has no search tool.
 
 **New in 0.5.5** · [Desk Chat](#use-desk-chat) is an optional general chat agent for everyday questions, short explanations and brainstorming.
 
@@ -16,7 +18,7 @@ The walkthroughs use fictional examples. You can change the evidence, see how th
 
 ## Load the plugin locally
 
-Download and extract the [0.5.5 source ZIP](https://github.com/Methos801/desk-tools/archive/refs/tags/v0.5.5.zip) or clone this repository. Open PowerShell in the folder containing `plugins`. Use a current GitHub Copilot CLI and a profile without another Desk Tools installation. Workspace or profile skills with the same names can take precedence.
+Download and extract the [0.5.6 source ZIP](https://github.com/Methos801/desk-tools/archive/refs/tags/v0.5.6.zip) or clone this repository. Open PowerShell in the folder containing `plugins`. Use a current GitHub Copilot CLI and a profile without another Desk Tools installation. Workspace or profile skills with the same names can take precedence.
 
 ```powershell
 $plugin = (Resolve-Path .\plugins\desk-tools).Path
@@ -24,7 +26,7 @@ copilot --plugin-dir "$plugin" plugin list --json
 copilot --plugin-dir "$plugin" skill list --json
 ```
 
-Look for an enabled external `desk-tools` plugin at version `0.5.5` and 11 skills whose paths point into this bundle. These commands check discovery. The `--plugin-dir` option loads the plugin for that invocation.
+Look for an enabled external `desk-tools` plugin at version `0.5.6` and 11 skills whose paths point into this bundle. These commands check discovery. The `--plugin-dir` option loads the plugin for that invocation.
 
 ## Use Desk Chat
 
@@ -36,7 +38,9 @@ copilot --plugin-dir "$plugin" --agent desk-tools:desk-chat
 
 > A delivery has moved from Tuesday to Thursday. Give me three one-sentence ways to tell the customer. Use only those facts.
 
-Desk Chat answers in the conversation. It can consult a file you name or look up a fact. Its tool list omits shell and edit access. The host controls permissions. For setup or changes to a project, switch to `desk-general` or `desk-code-fast`.
+Desk Chat answers in the conversation. It can consult a file you name or look up a fact. Its tool list omits shell access, edit access and folder search. The host controls permissions. For setup or changes to a project, switch to `desk-general` or `desk-code-fast`.
+
+To run Desk Chat on a model on your own computer, see [Desk Chat on a local model](docs/local-models.md).
 
 Prefer to stay in your current conversation? Ask Copilot to use the existing [fast-desk](plugins/desk-tools/skills/fast-desk/SKILL.md) skill for a focused answer.
 

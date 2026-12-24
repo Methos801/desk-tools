@@ -21,7 +21,7 @@ All files live in the inventory workspace. The census writes the first five; you
 
 - `item_type`: `DIRECTORY`, `FILE`, `LINK` (symlink or junction; never followed), `OTHER` (special file).
 - `census_status`: `UNSEEN` (needs your review), or already terminal: `METADATA_ONLY`, `EXCLUDED_BY_RULE`, `INACCESSIBLE`.
-- `likely_binary`: `true` when the first 8 KB contains a NUL byte. Binary files usually get `METADATA_ONLY` unless you have a way to read them.
+- `likely_binary`: `true` when the first 8 KB contains a NUL byte. UTF-16 text that starts with a byte-order mark is `false`. Binary files usually get `METADATA_ONLY` unless you have a way to read them.
 
 ## Artifact record (append to `ARTIFACT_RECORDS.jsonl`, one line)
 

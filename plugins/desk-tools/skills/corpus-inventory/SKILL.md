@@ -33,7 +33,7 @@ The scripts are in the `scripts/` folder next to this SKILL.md. Use the folder y
 
 On Windows, if PowerShell refuses to run the script, prefix the call with `powershell -NoProfile -ExecutionPolicy Bypass -File`.
 
-Useful census options: `--metadata-only <glob>` (enumerate but don't read, e.g. `*.pdf` when the model can't read PDFs), `--no-hash`, `--max-hash-mb N`, `--batch-tokens N` (12000 for 32K sessions, 24000 for 64K). Globs support `*` and `?` and match the relative path or the name. The census refuses to overwrite an existing census unless you pass `--force`; only do that to start a new run.
+Useful census options: `--metadata-only <glob>` (enumerate but don't read, e.g. `*.pdf` when the model can't read PDFs), `--no-hash`, `--max-hash-mb N`, `--batch-tokens N` (12000 for 32K sessions, 24000 for 64K). Globs support `*` and `?` and match the relative path or the name. The census refuses to overwrite an existing census unless you pass `--force`; only do that to start a new run. Before overwriting, the census copies the previous inventory files to `<workspace>/backup/<UTC time>/`. The workspace cannot be the source root itself. A comma separates patterns within one value (`.git,node_modules`) unless it is inside `[...]` or a space touches it; write `[,]` for a comma inside a name, as in `Doe[,]Jane`. After the census, confirm that each intended exclusion shows `EXCLUDED_BY_RULE` in `CORPUS_CENSUS.csv`; a pattern that matches nothing is not reported.
 
 A mapped network drive (for example `N:`) works as the root. The census reads the share once; take paths from `CORPUS_CENSUS.csv` rather than re-listing the share.
 

@@ -2,7 +2,12 @@
 
 [Desk Image](../plugins/desk-tools/com.github.copilot/agents/desk-image.agent.md) makes pictures with [ComfyUI](https://github.com/Comfy-Org/ComfyUI) from a description, a ComfyUI template or a workflow you saved. The commands below are for Windows PowerShell.
 
-What has been checked: with GitHub Copilot CLI 1.0.129 on Linux, the agent loaded its nine tools and reached a stand-in ComfyUI, and a saved file was fetched from that stand-in. No real ComfyUI, Windows computer or GitHub Copilot desktop app was tested, and no image has been generated.
+What has been checked:
+
+- On Windows, with a manual install of ComfyUI 0.44.2 and Copilot CLI, the tools loaded and reached ComfyUI. That run made no picture, because the Z-Image Turbo files were not installed.
+- On the same computer, `comfy-mcp` made a picture with DreamShaper XL Turbo when called directly, without the agent.
+- The SDXL fallback below was written after that run. Its setting names were checked against ComfyUI's published template, but the agent has not yet made a picture with it.
+- The GitHub Copilot desktop app has not been tested.
 
 ## Set up once
 
@@ -32,7 +37,7 @@ Get-Command comfy-mcp, comfy
 
 If either is missing, add the folder the install message names to your `PATH`, then open a new PowerShell window.
 
-3. A plain request uses ComfyUI's Z-Image Turbo text to image template, which needs its own model files. In ComfyUI, open that template once and download any models it asks for. If you would rather use your own setup, save a workflow and name it in your request.
+3. Have an image model installed. A plain request uses ComfyUI's Z-Image Turbo text to image template if its model is there; to get it, open that template once in ComfyUI and download the models it asks for. Without it, the agent uses a Stable Diffusion XL checkpoint you already have, such as DreamShaper XL, through ComfyUI's SDXL template, and tells you which one. Name a checkpoint in your request to choose it. If you would rather use your own setup, save a workflow and name it in your request.
 
 ## Make an image
 
@@ -73,7 +78,7 @@ The agent ignores `COMFYUI_URL` and `COMFYUI_HOST`, so a remote server set there
 
 ## Choosing the chat model
 
-The chat model and the image model share your graphics memory. On a smaller card, run `desk-image` on a cloud model. It sends about 9,600 estimated input tokens before your request, and your image descriptions then go to that provider.
+The chat model and the image model share your graphics memory. On a smaller card, run `desk-image` on a cloud model. It sends about 10,000 estimated input tokens before your request, and one picture takes several requests, so the total is higher: the Windows run above, which tried several templates and failed, used about 146,000. Your image descriptions then go to that provider.
 
 ## Licenses
 

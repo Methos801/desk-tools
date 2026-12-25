@@ -25,6 +25,8 @@ SAFEGUARDS = [
     "If `fetch_outputs` fails, do not call the run a failure.",
     "call `job` with action `status`, then `fetch_outputs` again.",
     "its `checkpoint` argument does not work.",
+    "Pass the user's description as the prompt word for word.",
+    "Do not try any other template or model unless the user asks.",
 ]
 
 
@@ -73,6 +75,15 @@ class DeskImageTests(unittest.TestCase):
         for text in (body, guide):
             self.assertIn("uv tool install comfy-mcp --with-executables-from comfy-cli", text)
             self.assertNotIn("pip install comfy-mcp", text)
+
+    def test_installed_sdxl_checkpoint_is_used_with_every_setting_it_needs(self):
+        """The template's own negative prompt asks for no color, and its seed never changes."""
+        _, body = read_agent()
+        for text in ("image_sdxl_simple", "`10.text`", "`11.text`", "`15.ckpt_name`", "`12.seed`",
+                     "`12.steps` 8", "`12.cfg` 2", "`12.sampler_name` `dpmpp_sde`"):
+            with self.subTest(text=text):
+                self.assertIn(text, body)
+        self.assertIn("say which model made the picture", body)
 
     def test_the_model_cannot_start_it_on_its_own(self):
         lines, _ = read_agent()

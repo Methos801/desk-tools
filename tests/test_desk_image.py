@@ -18,8 +18,11 @@ SAFEGUARDS = [
     "Call `search_models` with no arguments.",
     "Never set `confirm_spend`, and never run a template marked `API`.",
     "Do not install, download, update, start or stop anything.",
-    "Never say an image was made unless `fetch_outputs` returned its path.",
+    "Never say an image was made unless `job` reported it `completed` with outputs.",
     "Do not substitute one silently.",
+    "If `fetch_outputs` fails, do not call the run a failure.",
+    "call `job` with action `status`, then `fetch_outputs` again.",
+    "its `checkpoint` argument does not work.",
 ]
 
 
@@ -54,6 +57,11 @@ class DeskImageTests(unittest.TestCase):
     def test_server_belongs_to_this_agent_with_telemetry_off(self):
         lines, _ = read_agent()
         for line in ("mcp-servers:", "  comfy:", "    command: comfy-mcp", '      DO_NOT_TRACK: "1"'):
+            self.assertIn(line, lines)
+
+    def test_settings_that_would_send_work_to_another_machine_are_blanked(self):
+        lines, _ = read_agent()
+        for line in ('      COMFYUI_URL: ""', '      COMFYUI_HOST: ""'):
             self.assertIn(line, lines)
 
     def test_the_model_cannot_start_it_on_its_own(self):

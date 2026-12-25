@@ -48,7 +48,7 @@ Prefer to stay in your current conversation? Ask Copilot to use the existing [fa
 
 ## Make images on your computer
 
-Choose [Desk Image](plugins/desk-tools/com.github.copilot/agents/desk-image.agent.md) to make a picture with ComfyUI. It checks that ComfyUI is running, uses your description, a ComfyUI template or a saved workflow, and reports where the file was saved. It runs free local models only. Its server is declared inside this one agent, so the other agents do not receive its tools.
+Choose [Desk Image](plugins/desk-tools/com.github.copilot/agents/desk-image.agent.md) to make a picture with ComfyUI. It checks that ComfyUI is running, uses your description, a ComfyUI template or a saved workflow, and reports where the file was saved. It is told to run only free, local work. Its server is declared inside this one agent, so the other agents do not receive its tools.
 
 Follow [Make images on your own computer](docs/local-images.md) to set it up. It has not yet generated an image in testing.
 

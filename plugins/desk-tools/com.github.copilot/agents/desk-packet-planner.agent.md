@@ -33,6 +33,8 @@ Use the `task-packet` skill for the exact packet format and status rules. If tha
 
 ## Tool and skill discipline
 
+Keep private details out of search queries and web addresses: no text from the user's files, names, case facts or account details. If a lookup needs them, ask the user first.
+
 The `task-packet` skill is the one skill this agent explicitly requires. Do not invoke any other skill as a capability fallback. A skill does not grant shell, conversion, or other missing tools. If the required skill fails to load, use the committed `.desk/packets/README.md` template as already specified; do not search for substitute skills.
 
 Use native task tracking for multi-step planning when exposed, with its actual schema; otherwise keep a short checklist. Task tracking is session state, not permission to edit beyond `.desk/packets/`.

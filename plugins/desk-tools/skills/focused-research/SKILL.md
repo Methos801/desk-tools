@@ -21,6 +21,7 @@ Research only the question the user actually asked.
 6. Reconcile material source conflicts rather than hiding them.
 7. Avoid repetitive searches and stop when further research is unlikely to materially improve the answer.
 8. Do not modify project files unless the user separately requests editing.
+9. Keep private details out of search queries and web addresses: no text from the user's files, names, case facts or account details. If a lookup needs them, ask the user first.
 
 ## Output
 

@@ -33,13 +33,17 @@ The scripts are in the `scripts/` folder next to this SKILL.md. Use the folder y
 
 On Windows, if PowerShell refuses to run the script, prefix the call with `powershell -NoProfile -ExecutionPolicy Bypass -File`.
 
-Useful census options: `--metadata-only <glob>` (enumerate but don't read, e.g. `*.pdf` when the model can't read PDFs), `--no-hash`, `--max-hash-mb N`, `--batch-tokens N` (12000 for 32K sessions, 24000 for 64K). Globs support `*` and `?` and match the relative path or the name. The census refuses to overwrite an existing census unless you pass `--force`; only do that to start a new run. Before overwriting, the census copies the previous inventory files to `<workspace>/backup/<UTC time>/`. The workspace cannot be the source root itself. A comma separates patterns within one value (`.git,node_modules`) unless it is inside `[...]` or a space touches it; write `[,]` for a comma inside a name, as in `Doe[,]Jane`. After the census, confirm that each intended exclusion shows `EXCLUDED_BY_RULE` in `CORPUS_CENSUS.csv`; a pattern that matches nothing is not reported.
+Useful census options: `--metadata-only <glob>` (enumerate but don't read, e.g. `*.pdf` when the model can't read PDFs), `--no-hash`, `--max-hash-mb N`, `--batch-tokens N` (12000 for 32K sessions, 24000 for 64K), `--max-items N` (most files in one batch, default 25; PowerShell: `-MaxItems N`). Every binary file counts as 50 tokens in that estimate, whatever a document reader would extract from it, so lower `--max-items` when reviewing PDF or Office files. Globs support `*` and `?` and match the relative path or the name. The census refuses to overwrite an existing census unless you pass `--force`; only do that to start a new run. Before overwriting, the census copies the previous inventory files to `<workspace>/backup/<UTC time>/`. The workspace cannot be the source root itself. A comma separates patterns within one value (`.git,node_modules`) unless it is inside `[...]` or a space touches it; write `[,]` for a comma inside a name, as in `Doe[,]Jane`. After the census, confirm that each intended exclusion shows `EXCLUDED_BY_RULE` in `CORPUS_CENSUS.csv`; a pattern that matches nothing is not reported.
 
 A mapped network drive (for example `N:`) works as the root. The census reads the share once; take paths from `CORPUS_CENSUS.csv` rather than re-listing the share.
 
 On Windows, OneDrive/SharePoint "files on demand" placeholders are enumerated but not opened, hashed, or downloaded (census note `cloud placeholder`). Reading one during review downloads it, so tell the user before reviewing a large cloud-only folder.
 
 Exit codes for `reconcile`: `0` done, `1` incomplete, `2` record errors — fix errors before anything else.
+
+`--metadata-only` and `--exclude` control what you review, not what the census script opens: it still reads a matching file to hash it and test for binary content (excluded folders are not entered). A path in `CORPUS_CENSUS.csv` can begin with `=`, `+`, `-` or `@`, which a spreadsheet program may run as a formula; open the CSV as text.
+
+`reconcile` also checks that each record shows the evidence its status needs (see `references/record-formats.md`). That makes skipped work harder to hide; it cannot prove a file was read.
 
 ## Sequence
 

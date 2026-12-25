@@ -168,10 +168,14 @@ def main() -> int:
     ap.add_argument("--no-hash", action="store_true", help="Skip SHA-256 hashing")
     ap.add_argument("--max-hash-mb", type=int, default=100, help="Skip hashing files larger than this (default 100)")
     ap.add_argument("--batch-tokens", type=int, default=12000, help="Approximate source tokens per queue batch (default 12000 for 32K sessions)")
+    ap.add_argument("--max-items", type=int, default=25, help="Most files in one queue batch (default 25)")
     ap.add_argument("--force", action="store_true", help="Overwrite an existing census in --out")
     args = ap.parse_args()
     args.exclude = split_patterns(args.exclude)
     args.metadata_only = split_patterns(args.metadata_only)
+    if args.max_items < 1:
+        print("ERROR: --max-items must be 1 or more", file=sys.stderr)
+        return 2
     try:
         sys.stdout.reconfigure(encoding="utf-8")  # Windows pipes default to a legacy code page
     except (AttributeError, ValueError):
@@ -347,7 +351,7 @@ def main() -> int:
                 batch, tokens = [], 0
                 flush([fid], est, oversized=True)
                 continue
-            if batch and tokens + est > args.batch_tokens:
+            if batch and (tokens + est > args.batch_tokens or len(batch) >= args.max_items):
                 flush(batch, tokens)
                 batch, tokens = [], 0
             batch.append(fid)
@@ -397,7 +401,7 @@ def main() -> int:
         "generator": "census.py",
         "config": {"exclude": args.exclude, "metadata_only": args.metadata_only,
                    "hash": not args.no_hash, "max_hash_mb": args.max_hash_mb,
-                   "batch_tokens": args.batch_tokens},
+                   "batch_tokens": args.batch_tokens, "max_items": args.max_items},
         "counts": counts,
         "last_completed_batch": None,
         "next_action": f"Process batch {queue[0]['batch_id']}" if queue else "No UNSEEN artifacts; run reconcile",

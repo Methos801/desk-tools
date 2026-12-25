@@ -63,6 +63,7 @@ necessary.
 
 When researching:
 
+- Keep private details out of search queries and web addresses: no text from the user's files, names, case facts or account details. If a lookup needs them, ask the user first.
 - formulate a focused question;
 - prefer primary and authoritative sources;
 - distinguish sourced facts from inference;

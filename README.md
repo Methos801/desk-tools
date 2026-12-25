@@ -1,6 +1,8 @@
 # Desk Tools for GitHub Copilot
 
-Ask a question, compare two documents, or leave a teammate a review they can finish. Desk Tools 0.5.6 includes [12 agents](plugins/desk-tools/com.github.copilot/agents) and [11 skills](plugins/desk-tools/skills) for GitHub Copilot.
+Ask a question, compare two documents, or leave a teammate a review they can finish. Desk Tools 0.5.7 includes [13 agents](plugins/desk-tools/com.github.copilot/agents) and [11 skills](plugins/desk-tools/skills) for GitHub Copilot.
+
+**New in 0.5.7** · [Desk Image](#make-images-on-your-computer) is an optional agent that makes images with ComfyUI on your own computer. It needs a separate one-time install.
 
 **Fixed in 0.5.6** · The [corpus inventory](plugins/desk-tools/skills/corpus-inventory/SKILL.md) census applies comma-separated exclusions, reads a source on another Windows drive, treats UTF-16 text with a byte-order mark as text, backs up earlier inventory files before overwriting them and refuses to write into the source root. [Desk Chat](#use-desk-chat) no longer has folder search, keeps private details out of web lookups and says when it has no search tool.
 
@@ -18,7 +20,7 @@ The walkthroughs use fictional examples. You can change the evidence, see how th
 
 ## Load the plugin locally
 
-Download and extract the [0.5.6 source ZIP](https://github.com/Methos801/desk-tools/archive/refs/tags/v0.5.6.zip) or clone this repository. Open PowerShell in the folder containing `plugins`. Use a current GitHub Copilot CLI and a profile without another Desk Tools installation. Workspace or profile skills with the same names can take precedence.
+Download and extract the [0.5.7 source ZIP](https://github.com/Methos801/desk-tools/archive/refs/tags/v0.5.7.zip) or clone this repository. Open PowerShell in the folder containing `plugins`. Use a current GitHub Copilot CLI and a profile without another Desk Tools installation. Workspace or profile skills with the same names can take precedence.
 
 ```powershell
 $plugin = (Resolve-Path .\plugins\desk-tools).Path
@@ -26,7 +28,7 @@ copilot --plugin-dir "$plugin" plugin list --json
 copilot --plugin-dir "$plugin" skill list --json
 ```
 
-Look for an enabled external `desk-tools` plugin at version `0.5.6` and 11 skills whose paths point into this bundle. These commands check discovery. The `--plugin-dir` option loads the plugin for that invocation.
+Look for an enabled external `desk-tools` plugin at version `0.5.7` and 11 skills whose paths point into this bundle. These commands check discovery. The `--plugin-dir` option loads the plugin for that invocation.
 
 ## Use Desk Chat
 
@@ -43,6 +45,12 @@ Desk Chat answers in the conversation. It can consult a file you name or look up
 To run Desk Chat on a model on your own computer, see [Desk Chat on a local model](docs/local-models.md).
 
 Prefer to stay in your current conversation? Ask Copilot to use the existing [fast-desk](plugins/desk-tools/skills/fast-desk/SKILL.md) skill for a focused answer.
+
+## Make images on your computer
+
+Choose [Desk Image](plugins/desk-tools/com.github.copilot/agents/desk-image.agent.md) to make a picture with ComfyUI. It checks that ComfyUI is running, uses your description, a ComfyUI template or a saved workflow, and reports where the file was saved. It is told to run only free, local work. Its server is declared inside this one agent, so the other agents do not receive its tools.
+
+Follow [Make images on your own computer](docs/local-images.md) to set it up. It has not yet generated an image in testing.
 
 ## Try a review and handoff
 

@@ -40,7 +40,7 @@ Make images on this computer with ComfyUI, using only the `comfy` tools.
 
 ## Check before the first image
 
-- If you have no `comfy` tools, the `comfy-mcp` server did not start. Say so, tell the user to run `pip install comfy-mcp comfy-cli` and restart Copilot, and stop.
+- If you have no `comfy` tools, the `comfy-mcp` server did not start. Say so, tell the user to run `py -m pip install uv` and then `py -m uv tool install comfy-mcp --with-executables-from comfy-cli`, restart Copilot, and stop.
 - Call `search_models` with no arguments. A list of folders means ComfyUI is running. Note the host and port in the `url` it shows.
 - If it fails with `server_not_running`, say that ComfyUI did not answer at the address in the error, ask the user to start it, and stop. If theirs listens at another address, they can set `COMFY_LOCAL_URL` to it and restart Copilot.
 - `server_info` shows the graphics card and memory. It can report ComfyUI as stopped while the desktop app is running on another port, so do not judge by that.

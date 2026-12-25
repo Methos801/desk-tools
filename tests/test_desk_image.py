@@ -7,6 +7,8 @@ AGENT = os.path.join(
     "plugins", "desk-tools", "com.github.copilot", "agents", "desk-image.agent.md",
 )
 
+GUIDE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "local-images.md")
+
 # Everything comfy-mcp offers beyond these stays unloaded, including paid and install tools.
 ALLOWED = [
     "server_info", "search_models", "search_templates", "generate_image", "run_template",
@@ -63,6 +65,14 @@ class DeskImageTests(unittest.TestCase):
         lines, _ = read_agent()
         for line in ('      COMFYUI_URL: ""', '      COMFYUI_HOST: ""'):
             self.assertIn(line, lines)
+
+    def test_install_advice_does_not_change_the_users_python_packages(self):
+        _, body = read_agent()
+        with open(GUIDE, encoding="utf-8") as handle:
+            guide = handle.read()
+        for text in (body, guide):
+            self.assertIn("uv tool install comfy-mcp --with-executables-from comfy-cli", text)
+            self.assertNotIn("pip install comfy-mcp", text)
 
     def test_the_model_cannot_start_it_on_its_own(self):
         lines, _ = read_agent()

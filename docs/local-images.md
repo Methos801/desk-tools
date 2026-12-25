@@ -8,11 +8,21 @@ What has been checked: with GitHub Copilot CLI 1.0.129 on Linux, the agent loade
 
 You need ComfyUI, Python 3.10 or later, and Desk Tools 0.5.7 or later.
 
-1. Install ComfyUI's local server and its command line tool.
+1. Install ComfyUI's local server and its command line tool in their own environment. This leaves your other Python packages as they are; installing them straight into your main Python can upgrade a package that other tools depend on. [uv](https://docs.astral.sh/uv/) does this, and installing `uv` itself adds nothing else.
 
 ```powershell
-py -m pip install comfy-mcp comfy-cli
+py -m pip install uv
 ```
+
+```powershell
+py -m uv tool install comfy-mcp --with-executables-from comfy-cli
+```
+
+```powershell
+py -m uv tool update-shell
+```
+
+Then open a new PowerShell window.
 
 2. Check that PowerShell can find them.
 
@@ -20,7 +30,7 @@ py -m pip install comfy-mcp comfy-cli
 Get-Command comfy-mcp, comfy
 ```
 
-If either is missing, add Python's `Scripts` folder to your `PATH`; the install message names it. Then open a new PowerShell window.
+If either is missing, add the folder the install message names to your `PATH`, then open a new PowerShell window.
 
 3. A plain request uses ComfyUI's Z-Image Turbo text to image template, which needs its own model files. In ComfyUI, open that template once and download any models it asks for. If you would rather use your own setup, save a workflow and name it in your request.
 

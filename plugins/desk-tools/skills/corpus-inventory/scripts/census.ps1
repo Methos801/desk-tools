@@ -24,6 +24,7 @@ param(
     [switch]$NoHash,
     [int]$MaxHashMB = 100,
     [int]$BatchTokens = 12000,
+    [int]$MaxItems = 25,
     [switch]$Force
 )
 
@@ -283,6 +284,7 @@ function New-Row {
     return $r
 }
 
+if ($MaxItems -lt 1) { [Console]::Error.WriteLine('ERROR: -MaxItems must be 1 or more'); exit 2 }
 $Exclude = @(Split-Patterns $Exclude)
 $MetadataOnly = @(Split-Patterns $MetadataOnly)
 $isWin = ([System.IO.Path]::DirectorySeparatorChar -eq '\')
@@ -497,7 +499,7 @@ foreach ($d in $dirs) {
             Add-Batch $d $one $est $true
             continue
         }
-        if ($batch.Count -gt 0 -and ($tokens + $est) -gt $BatchTokens) {
+        if ($batch.Count -gt 0 -and (($tokens + $est) -gt $BatchTokens -or $batch.Count -ge $MaxItems)) {
             Add-Batch $d $batch $tokens $false
             $batch.Clear(); $tokens = 0
         }
@@ -556,7 +558,7 @@ $state = [ordered]@{
     config = [ordered]@{
         exclude = (New-Object System.Collections.Generic.List[object] (, [object[]]$Exclude))
         metadata_only = (New-Object System.Collections.Generic.List[object] (, [object[]]$MetadataOnly))
-        hash = [bool](-not $NoHash); max_hash_mb = $MaxHashMB; batch_tokens = $BatchTokens
+        hash = [bool](-not $NoHash); max_hash_mb = $MaxHashMB; batch_tokens = $BatchTokens; max_items = $MaxItems
     }
     counts = $counts
     last_completed_batch = $null

@@ -8,7 +8,9 @@
   directory that is not yet in a terminal accounted state.
 
   Exit codes: 0 = fully reconciled (or -Batch complete); 1 = incomplete;
-  2 = record errors (bad JSON, unknown IDs, path mismatch, invalid status).
+  2 = record errors (bad JSON, unknown IDs, path mismatch, invalid status, or a
+  latest record that lacks the evidence its status needs). Records are UTF-8, or
+  UTF-16 with a byte-order mark.
   Output matches reconcile.py. Works on Windows PowerShell 5.1 and PowerShell 7+.
 
 .EXAMPLE
@@ -25,6 +27,8 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+# A damaged workspace is reported as an error, never passed off as "incomplete" (exit 1).
+trap { [Console]::Error.WriteLine("ERROR: cannot reconcile: $($_.Exception.Message)"); exit 2 }
 
 function New-Set([string[]]$items) {
     $s = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
@@ -105,12 +109,24 @@ function ConvertTo-PyJson($Value, [int]$Indent = -1, [int]$Level = 0) {
     return (Get-JsonString ([string]$Value))
 }
 
-function Get-Prop($obj, [string]$name) {
+# Field names are case-sensitive, as in reconcile.py.
+function Find-Prop($obj, [string]$name) {
     $p = $obj.PSObject.Properties[$name]
+    if ($null -eq $p -or $p.Name -cne $name) { return $null }
+    return $p
+}
+function Get-Prop($obj, [string]$name) {
+    $p = Find-Prop $obj $name
     if ($null -eq $p) { return $null }
     return $p.Value
 }
-function Test-Prop($obj, [string]$name) { return ($null -ne $obj.PSObject.Properties[$name]) }
+# The value exactly as written. Get-Prop unrolls lists, so ["REVIEWED"] would arrive as "REVIEWED".
+function Get-Raw($obj, [string]$name) {
+    $p = Find-Prop $obj $name
+    if ($null -eq $p) { return $null }
+    return , $p.Value
+}
+function Test-Prop($obj, [string]$name) { return ($null -ne (Find-Prop $obj $name)) }
 
 function Read-Jsonl([string]$path, $errors, [string]$label) {
     $items = New-Object System.Collections.Generic.List[object]
@@ -120,11 +136,26 @@ function Read-Jsonl([string]$path, $errors, [string]$label) {
         $n = $i + 1
         $line = $lines[$i]
         if (-not $line.Trim()) { continue }
+        if ($line.IndexOf([char]0) -ge 0) { $errors.Add("${label}:${n}: invalid JSON"); continue }  # usually UTF-16 appended to UTF-8
         try { $obj = $line | ConvertFrom-Json } catch { $errors.Add("${label}:${n}: invalid JSON"); continue }
         if ($obj -isnot [System.Management.Automation.PSCustomObject]) { $errors.Add("${label}:${n}: not a JSON object"); continue }
         $items.Add(@($n, $obj))
     }
     return , $items
+}
+
+# Blank means what Python's strip() removes. PowerShell 7 turns a date-only string into a DateTime.
+function Test-HasText($value) { return (($value -is [datetime]) -or (($value -is [string]) -and ($value -match '[^\s\x1c-\x1f]'))) }
+function Test-WholeNumber($value) { return ($value -is [int] -or $value -is [long]) }
+
+function Test-EverySegment($record) {
+    $total = Get-Raw $record 'segments_total'
+    $done = Get-Raw $record 'segments_done'
+    if (-not (Test-WholeNumber $total) -or $total -lt 1 -or $done -isnot [System.Array] -or $done.Count -lt $total) { return $false }
+    $numbers = New-Object 'System.Collections.Generic.HashSet[long]'
+    foreach ($k in $done) { if (Test-WholeNumber $k) { [void]$numbers.Add([long]$k) } }
+    for ($k = 1; $k -le $total; $k++) { if (-not $numbers.Contains([long]$k)) { return $false } }
+    return $true
 }
 
 function Get-Sorted($items) {
@@ -152,16 +183,17 @@ if (-not [System.IO.File]::Exists($censusPath)) { [Console]::Error.WriteLine("ER
 $errors = New-Object System.Collections.Generic.List[string]
 $artifacts = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
 foreach ($row in (Import-Csv -LiteralPath $censusPath -Encoding UTF8)) {
-    if ($row.item_type -ne 'DIRECTORY') { $artifacts[$row.item_id] = @{ path = $row.path; status = $row.census_status } }
+    if ($row.item_type -ne 'DIRECTORY') { $artifacts[$row.item_id] = @{ path = $row.path; status = $row.census_status; census = $row.census_status } }
 }
 
 $directories = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
 $dirOrder = New-Object System.Collections.Generic.List[string]
 foreach ($pair in (Read-Jsonl ([System.IO.Path]::Combine($outFull, 'DIRECTORY_LEDGER.jsonl')) $errors 'DIRECTORY_LEDGER.jsonl')) {
     $n = $pair[0]; $obj = $pair[1]
-    $did = Get-Prop $obj 'directory_id'
+    $did = Get-Raw $obj 'directory_id'
     if ($did -isnot [string]) { $errors.Add("DIRECTORY_LEDGER.jsonl:${n}: missing directory_id"); continue }
-    $status = Get-Prop $obj 'status'
+    $status = Get-Raw $obj 'status'
+    if ($null -ne $status -and $status -isnot [string]) { $errors.Add("DIRECTORY_LEDGER.jsonl:${n}: invalid status $(ConvertTo-PyJson $status) for $did"); continue }
     if (-not $directories.ContainsKey($did)) {
         if (-not (Test-Prop $obj 'direct_artifact_ids')) { $errors.Add("DIRECTORY_LEDGER.jsonl:${n}: unknown directory_id $did"); continue }
         $p = Get-Prop $obj 'path'; if ($null -eq $p) { $p = '' }
@@ -176,16 +208,42 @@ foreach ($pair in (Read-Jsonl ([System.IO.Path]::Combine($outFull, 'DIRECTORY_LE
     }
 }
 
+$latest = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
 foreach ($pair in (Read-Jsonl ([System.IO.Path]::Combine($outFull, 'ARTIFACT_RECORDS.jsonl')) $errors 'ARTIFACT_RECORDS.jsonl')) {
     $n = $pair[0]; $obj = $pair[1]
-    $iid = Get-Prop $obj 'item_id'
+    $iid = Get-Raw $obj 'item_id'
     if (($iid -isnot [string]) -or -not $artifacts.ContainsKey($iid)) { $errors.Add("ARTIFACT_RECORDS.jsonl:${n}: unknown item_id $(ConvertTo-PyJson $iid)"); continue }
     if ((Test-Prop $obj 'path') -and ((Get-Prop $obj 'path') -cne $artifacts[$iid].path)) { $errors.Add("ARTIFACT_RECORDS.jsonl:${n}: path mismatch for $iid") }
-    $status = Get-Prop $obj 'status'
+    $status = Get-Raw $obj 'status'
     if (-not (($status -is [string]) -and $ArtifactStatuses.Contains($status))) {
         $errors.Add("ARTIFACT_RECORDS.jsonl:${n}: invalid status $(ConvertTo-PyJson $status) for $iid"); continue
     }
     $artifacts[$iid].status = $status
+    $latest[$iid] = @($n, $obj)
+}
+
+$found = $null
+$oversized = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+foreach ($pair in (Read-Jsonl ([System.IO.Path]::Combine($outFull, 'QUEUE.jsonl')) $errors 'QUEUE.jsonl')) {
+    $big = Get-Prop $pair[1] 'oversized'
+    if ($big -is [bool] -and $big) { foreach ($x in @(Get-Prop $pair[1] 'item_ids')) { [void]$oversized.Add([string]$x) } }
+    if ($Batch -and ((Get-Prop $pair[1] 'batch_id') -ceq $Batch)) { $found = $pair[1] }
+}
+
+# What each item's latest record must show for the status it claims.
+foreach ($iid in (Get-Sorted $latest.Keys)) {
+    $n = $latest[$iid][0]; $record = $latest[$iid][1]
+    $status = Get-Prop $record 'status'
+    $where = "ARTIFACT_RECORDS.jsonl:${n}:"
+    if ($artifacts[$iid].census -ceq 'EXCLUDED_BY_RULE' -and ($status -ceq 'REVIEWED' -or $status -ceq 'PARTIAL')) {
+        $errors.Add("$where $iid was excluded by rule and must not be reviewed"); continue
+    }
+    if ($status -ceq 'REVIEWED') {
+        if (-not (Test-HasText (Get-Raw $record 'summary'))) { $errors.Add("$where REVIEWED needs a summary for $iid") }
+        if ($oversized.Contains($iid) -and -not (Test-EverySegment $record)) { $errors.Add("$where REVIEWED needs every segment for oversized $iid") }
+    } elseif (($status -ceq 'FAILED' -or $status -ceq 'NEEDS_REVIEW') -and -not (Test-HasText (Get-Raw $record 'notes'))) {
+        $errors.Add("$where $status needs a reason in notes for $iid")
+    }
 }
 
 function Test-ArtifactTerminal([string]$id) {
@@ -200,10 +258,6 @@ function Test-DirTerminal([string]$id) {
 }
 
 if ($Batch) {
-    $found = $null
-    foreach ($pair in (Read-Jsonl ([System.IO.Path]::Combine($outFull, 'QUEUE.jsonl')) $errors 'QUEUE.jsonl')) {
-        if ((Get-Prop $pair[1] 'batch_id') -ceq $Batch) { $found = $pair[1] }
-    }
     $ids = @()
     if ($null -eq $found) { $errors.Add("QUEUE.jsonl: batch $Batch not found") }
     else { $v = Get-Prop $found 'item_ids'; if ($null -ne $v) { $ids = @($v) } }

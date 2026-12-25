@@ -13,7 +13,9 @@ All files live in the inventory workspace. The census writes the first five; you
 | `RECONCILE_REPORT.json` | reconcile `--write` | Regenerated each audit. |
 | `MANIFEST.md`, `GLOSSARY.md`, `CORPUS_OVERVIEW.md`, `RUN_REPORT.md` | you | Human-readable; derived from records only. |
 
-**Append, don't rewrite.** To change a status, append a new line with the same ID. Never delete or edit earlier lines in a `.jsonl` file.
+**Append, don't rewrite.** To change a status, append a new line with the same ID. Never delete or edit earlier lines in a `.jsonl` file. A new line replaces the earlier one as a whole, so repeat every field the new status needs.
+
+Write the `.jsonl` files as UTF-8 (a byte-order mark is accepted; so is a whole file in UTF-16 with its byte-order mark). Do not append in a different encoding from the one already in the file; Windows PowerShell 5.1's `>>` writes UTF-16.
 
 ## Census columns
 
@@ -34,6 +36,17 @@ Required: `item_id`, `status`. Include `path` exactly as in the census (reconcil
 Artifact statuses: `UNSEEN`, `QUEUED`, `PARTIAL` (not terminal); `REVIEWED`, `METADATA_ONLY`, `EXCLUDED_BY_RULE`, `FAILED`, `INACCESSIBLE`, `NEEDS_REVIEW` (terminal). `FAILED` and `NEEDS_REVIEW` are reportable exceptions, not omissions — include a `notes` reason and the useful next action.
 
 For `PARTIAL` oversized artifacts add `"segments_total": N, "segments_done": [1,2]`.
+
+`reconcile` checks the latest line for each item and reports an error (exit code 2) when:
+
+| The latest status is | and |
+|---|---|
+| `REVIEWED` | `summary` is missing or blank |
+| `REVIEWED`, item in an `oversized` batch | `segments_total` is not a whole number of at least 1, or `segments_done` does not list every number from 1 to it |
+| `FAILED` or `NEEDS_REVIEW` | `notes` is missing or blank |
+| `REVIEWED` or `PARTIAL` | the census marked the item `EXCLUDED_BY_RULE` |
+
+To clear an error, append a corrected line. These checks cannot prove that a file was read.
 
 ## Inspection levels
 

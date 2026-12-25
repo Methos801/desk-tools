@@ -44,9 +44,15 @@ For `PARTIAL` oversized artifacts add `"segments_total": N, "segments_done": [1,
 | `REVIEWED` | `summary` is missing or blank |
 | `REVIEWED`, item in an `oversized` batch | `segments_total` is not a whole number of at least 1, or `segments_done` does not list every number from 1 to it |
 | `FAILED` or `NEEDS_REVIEW` | `notes` is missing or blank |
+| `METADATA_ONLY` or `INACCESSIBLE`, census status `UNSEEN` | `notes` is missing or blank |
+| `EXCLUDED_BY_RULE` | the census did not mark the item `EXCLUDED_BY_RULE` |
 | `REVIEWED` or `PARTIAL` | the census marked the item `EXCLUDED_BY_RULE` |
 
-To clear an error, append a corrected line. These checks cannot prove that a file was read.
+So every record that leaves a file unread says why in `notes`; at the `CENSUS` inspection level a short note such as `census level only` is enough.
+
+It also reports an error when `CORPUS_CENSUS.csv` has no header, when `DIRECTORY_LEDGER.jsonl` or `QUEUE.jsonl` is missing or no longer covers the census, and when a line is not strict JSON (no comments, trailing commas, unquoted names, `NaN`, or keys that are empty or differ only in case).
+
+To clear an error, append a corrected line, except that an invalid line must itself be repaired. These checks cannot prove that a file was read.
 
 ## Inspection levels
 

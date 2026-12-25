@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import os
+import re
 import sys
 
 ARTIFACT_STATUSES = {"UNSEEN", "QUEUED", "PARTIAL", "REVIEWED", "METADATA_ONLY",
@@ -26,6 +28,7 @@ ARTIFACT_TERMINAL = {"REVIEWED", "METADATA_ONLY", "EXCLUDED_BY_RULE", "FAILED",
                      "INACCESSIBLE", "NEEDS_REVIEW"}
 DIRECTORY_STATUSES = {"UNSEEN", "ACTIVE", "PARTIAL", "COMPLETE", "EXCLUDED_BY_RULE", "INACCESSIBLE"}
 DIRECTORY_TERMINAL = {"COMPLETE", "EXCLUDED_BY_RULE", "INACCESSIBLE"}
+CENSUS_NEEDED = ("item_id", "item_type", "path", "census_status")
 
 
 def read_text(path):
@@ -34,6 +37,19 @@ def read_text(path):
         data = f.read()
     encoding = "utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
     return data.decode(encoding, errors="replace")
+
+
+def strict_object(pairs):
+    """PowerShell cannot hold an empty key or two keys that differ only in case, so neither may we."""
+    spellings = {}
+    for key, _ in pairs:
+        if not key or spellings.setdefault(key.upper(), key) != key:
+            raise ValueError("unusable key")
+    return dict(pairs)
+
+
+def not_json(constant):
+    raise ValueError(constant)  # NaN and Infinity are not JSON
 
 
 def read_jsonl(path, errors, label):
@@ -48,7 +64,7 @@ def read_jsonl(path, errors, label):
             errors.append(f"{label}:{n}: invalid JSON")
             continue
         try:
-            obj = json.loads(line)
+            obj = json.loads(line, object_pairs_hook=strict_object, parse_constant=not_json)
         except ValueError:
             errors.append(f"{label}:{n}: invalid JSON")
             continue
@@ -60,7 +76,16 @@ def read_jsonl(path, errors, label):
 
 
 def shown(value):
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    """Echo a value only when both languages will print it the same way."""
+    if value is None:
+        return "null"
+    if isinstance(value, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,39}", value):
+        return f'"{value}"'
+    return "(not a valid value)"
+
+
+def id_list(value):
+    return value if isinstance(value, list) and all(isinstance(i, str) for i in value) else None
 
 
 def has_text(value):
@@ -82,15 +107,20 @@ def evidence_errors(artifacts, latest, oversized):
         n, record = latest[iid]
         status = record["status"]
         where = f"ARTIFACT_RECORDS.jsonl:{n}:"
-        if artifacts[iid]["census"] == "EXCLUDED_BY_RULE" and status in ("REVIEWED", "PARTIAL"):
+        census = artifacts[iid]["census"]
+        if census == "EXCLUDED_BY_RULE" and status in ("REVIEWED", "PARTIAL"):
             found.append(f"{where} {iid} was excluded by rule and must not be reviewed")
             continue
+        if census == "UNSEEN" and status == "EXCLUDED_BY_RULE":
+            found.append(f"{where} {iid} was not excluded by the census; use METADATA_ONLY with a reason in notes")
+            continue
+        unread = census == "UNSEEN" and status in ("METADATA_ONLY", "INACCESSIBLE")
         if status == "REVIEWED":
             if not has_text(record.get("summary")):
                 found.append(f"{where} REVIEWED needs a summary for {iid}")
             if iid in oversized and not covers_every_segment(record):
                 found.append(f"{where} REVIEWED needs every segment for oversized {iid}")
-        elif status in ("FAILED", "NEEDS_REVIEW") and not has_text(record.get("notes")):
+        elif (unread or status in ("FAILED", "NEEDS_REVIEW")) and not has_text(record.get("notes")):
             found.append(f"{where} {status} needs a reason in notes for {iid}")
     return found
 
@@ -119,14 +149,23 @@ def run() -> int:
 
     errors = []
     artifacts = {}   # id -> {"path":..., "status":...}
-    with open(census_path, "r", encoding="utf-8", newline="") as f:
-        for row in csv.DictReader(f):
+    census_directories = set()
+    reader = csv.DictReader(io.StringIO(read_text(census_path), newline=""))
+    if not set(CENSUS_NEEDED) <= set(reader.fieldnames or ()):
+        errors.append("CORPUS_CENSUS.csv: missing header")
+    else:
+        for row in reader:
             if row["item_type"] != "DIRECTORY":
                 artifacts[row["item_id"]] = {"path": row["path"], "status": row["census_status"],
                                              "census": row["census_status"]}
+            else:
+                census_directories.add(row["item_id"])
 
     directories = {}  # id -> ledger entry with current status
-    for n, obj in read_jsonl(os.path.join(out, "DIRECTORY_LEDGER.jsonl"), errors, "DIRECTORY_LEDGER.jsonl"):
+    ledger_path = os.path.join(out, "DIRECTORY_LEDGER.jsonl")
+    if not os.path.exists(ledger_path):
+        errors.append("DIRECTORY_LEDGER.jsonl: missing")
+    for n, obj in read_jsonl(ledger_path, errors, "DIRECTORY_LEDGER.jsonl"):
         did = obj.get("directory_id")
         if not isinstance(did, str):
             errors.append(f"DIRECTORY_LEDGER.jsonl:{n}: missing directory_id")
@@ -150,6 +189,10 @@ def run() -> int:
         if status is not None and status not in DIRECTORY_STATUSES:
             errors.append(f"DIRECTORY_LEDGER.jsonl:{n}: invalid status {shown(status)} for {did}")
 
+    lost = sorted(census_directories - set(directories))
+    if lost and os.path.exists(ledger_path):
+        errors.append(f"DIRECTORY_LEDGER.jsonl: census directories missing: {len(lost)}, first {lost[0]}")
+
     latest = {}  # id -> (line number, record) for the line that decides the item's status
     for n, obj in read_jsonl(os.path.join(out, "ARTIFACT_RECORDS.jsonl"), errors, "ARTIFACT_RECORDS.jsonl"):
         iid = obj.get("item_id")
@@ -165,12 +208,23 @@ def run() -> int:
         artifacts[iid]["status"] = status
         latest[iid] = (n, obj)
 
-    batch, oversized = None, set()
-    for _, obj in read_jsonl(os.path.join(out, "QUEUE.jsonl"), errors, "QUEUE.jsonl"):
-        if obj.get("oversized") is True:
-            oversized.update(obj.get("item_ids") or [])
+    batch, oversized, queued = None, set(), set()
+    queue_path = os.path.join(out, "QUEUE.jsonl")
+    if not os.path.exists(queue_path):
+        errors.append("QUEUE.jsonl: missing")
+    for n, obj in read_jsonl(queue_path, errors, "QUEUE.jsonl"):
         if args.batch and obj.get("batch_id") == args.batch:
             batch = obj
+        members = id_list(obj.get("item_ids"))
+        if members is None:
+            errors.append(f"QUEUE.jsonl:{n}: item_ids is not a list of IDs")
+            continue
+        queued.update(members)
+        if obj.get("oversized") is True:
+            oversized.update(members)
+    unqueued = sorted(i for i, a in artifacts.items() if a["census"] == "UNSEEN" and i not in queued)
+    if unqueued and os.path.exists(queue_path):
+        errors.append(f"QUEUE.jsonl: census items missing from every batch: {len(unqueued)}, first {unqueued[0]}")
     errors.extend(evidence_errors(artifacts, latest, oversized))
 
     report = {}
@@ -179,7 +233,7 @@ def run() -> int:
             errors.append(f"QUEUE.jsonl: batch {args.batch} not found")
             ids = []
         else:
-            ids = list(batch.get("item_ids") or [])
+            ids = id_list(batch.get("item_ids")) or []
         pending = sorted(i for i in ids if i not in artifacts or artifacts[i]["status"] not in ARTIFACT_TERMINAL)
         report = {
             "mode": "batch",

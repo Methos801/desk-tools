@@ -85,6 +85,25 @@ class DeskImageTests(unittest.TestCase):
                 self.assertIn(text, body)
         self.assertIn("say which model made the picture", body)
 
+    def test_a_named_checkpoint_is_not_lost_to_the_tool_that_cannot_take_one(self):
+        _, body = read_agent()
+        self.assertIn("If the user names a checkpoint, go straight to the SDXL section below.", body)
+
+    def test_the_choice_of_checkpoint_needs_only_file_names(self):
+        """`search_models` returns names without dates, so "newest" cannot be told."""
+        _, body = read_agent()
+        for text in ("prefer a name containing `turbo`, then the highest version number", "`refiner`"):
+            self.assertIn(text, body)
+        self.assertNotIn("newest", body)
+
+    def test_the_report_gives_the_real_reason_for_the_fallback(self):
+        _, body = read_agent()
+        self.assertIn("why Z-Image Turbo was not used", body)
+
+    def test_install_advice_includes_putting_the_tools_on_path(self):
+        _, body = read_agent()
+        self.assertIn("py -m uv tool update-shell", body)
+
     def test_the_model_cannot_start_it_on_its_own(self):
         lines, _ = read_agent()
         self.assertIn("disable-model-invocation: true", lines)

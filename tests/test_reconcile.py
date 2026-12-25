@@ -222,6 +222,135 @@ class BadInputTests(Workspace):
         self.assertEqual((code, report["result"]), (1, "INCOMPLETE"), report)
 
 
+class UnreadStatusTests(Workspace):
+    """Leaving an item unread is as much a claim as reading it, so it needs a reason."""
+
+    def test_marking_an_item_unread_needs_a_reason(self):
+        for status in ("METADATA_ONLY", "INACCESSIBLE"):
+            with self.subTest(status=status):
+                self.records({"item_id": self.a, "status": status})
+                self.assert_errors("%s needs a reason in notes for %s" % (status, self.a))
+
+    def test_marking_an_item_unread_with_a_reason_is_accepted(self):
+        good = self.good_records()
+        self.records({"item_id": self.a, "status": "METADATA_ONLY", "notes": "census level only"}, good[1], good[2])
+        self.complete_directories()
+        self.assert_reconciled()
+
+    def test_only_the_census_can_exclude_an_item(self):
+        self.records({"item_id": self.a, "status": "EXCLUDED_BY_RULE", "notes": "not needed"})
+        self.assert_errors(self.a + " was not excluded by the census")
+
+    def test_repeating_what_the_census_decided_needs_no_reason(self):
+        self.records(*self.good_records())
+        self.records({"item_id": self.skipped, "status": "EXCLUDED_BY_RULE"})
+        self.complete_directories()
+        self.assert_reconciled()
+
+
+class StrictJsonTests(Workspace):
+    def replace_records(self, *lines):
+        with open(os.path.join(self.out, "ARTIFACT_RECORDS.jsonl"), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("".join(line + "\n" for line in lines))
+
+    def test_lines_that_are_not_strict_json_are_errors_in_both_languages(self):
+        base = '"item_id":"F000001","status":"REVIEWED","summary":"x"'
+        for line in ("{item_id:'F000001',status:'REVIEWED',summary:'x'}", "{%s,}" % base, "{%s} // done" % base,
+                     "{%s /* done */}" % base, '{%s,"n":01}' % base, '{%s,"n":+1}' % base, '{%s,"n":.5}' % base,
+                     '{%s,"n":NaN}' % base, '{%s,"n":-Infinity}' % base, '{%s,"n":True}' % base,
+                     '{"item_id":"F000001","status":"REVIEWED","summary":"a\tb"}', "{%s}{%s}" % (base, base),
+                     '{%s,"n":[1,]}' % base, '{%s "n":1}' % base, '{%s,"n":"\\q"}' % base,
+                     "\u00a0{%s}" % base, "{%s" % base):
+            with self.subTest(line=line):
+                self.replace_records(line)
+                self.assert_errors("ARTIFACT_RECORDS.jsonl:1: invalid JSON")
+
+    def test_a_wrapped_object_is_not_an_object(self):
+        for line in ('[{"item_id":"F000001","status":"REVIEWED","summary":"x"}]', "[]", "3", '"x"', "null", "true"):
+            with self.subTest(line=line):
+                self.replace_records(line)
+                self.assert_errors("ARTIFACT_RECORDS.jsonl:1: not a JSON object")
+
+    def test_unusual_but_valid_json_is_accepted(self):
+        extra = ('"n":[-0,1.5e+3,2E-2,true,false,null,[],{},{"deep":[{"a":"b"}]}],'
+                 '"s":"q\\" \\\\ \\/ \\b \\f \\n \\r \\t \\u00e9","Exact":1,"Exact":2')
+        lines = ['  { "item_id" : "%s" , "status":"REVIEWED","summary":"ok",%s }  ' % (self.a, extra)]
+        lines += [json.dumps(r) for r in self.good_records()[1:]]
+        self.replace_records(*lines)
+        self.complete_directories()
+        self.assert_reconciled()
+
+    def test_empty_or_case_colliding_keys_are_errors_in_both_languages(self):
+        for extra in ('"notes":"a","Notes":"b"', '"":1', '"n":{"a":1,"A":2}'):
+            with self.subTest(extra=extra):
+                self.replace_records('{"item_id":"F000001","status":"REVIEWED","summary":"x",%s}' % extra)
+                self.assert_errors("ARTIFACT_RECORDS.jsonl:1: invalid JSON")
+
+    def test_a_line_of_separators_is_blank_in_both_languages(self):
+        self.replace_records("\x1c\x1d \u00a0", *[json.dumps(r) for r in self.good_records()])
+        self.complete_directories()
+        self.assert_reconciled()
+
+    def test_odd_values_are_reported_the_same_way(self):
+        for line in ('{"item_id":"F000001","status":1.0}', '{"item_id":"2026-01-01T00:00:00Z","status":"REVIEWED"}',
+                     '{"item_id":12345678901234567890,"status":"REVIEWED"}',
+                     '{"item_id":"F000001","status":"2026-01-01T00:00:00Z"}'):
+            with self.subTest(line=line):
+                self.replace_records(line)
+                code, report = self.check()
+                self.assertEqual((code, report["result"]), (2, "ERRORS"), report)
+
+
+class WorkspaceFileTests(Workspace):
+    def complete(self):
+        self.records(*self.good_records())
+        self.complete_directories()
+
+    def path(self, name):
+        return os.path.join(self.out, name)
+
+    def rewrite(self, name, change):
+        with open(self.path(name), encoding="utf-8", newline="") as handle:
+            text = handle.read()
+        with open(self.path(name), "w", encoding="utf-8", newline="") as handle:
+            handle.write(change(text))
+
+    def test_a_missing_queue_is_an_error(self):
+        self.complete()
+        os.remove(self.path("QUEUE.jsonl"))
+        self.assert_errors("QUEUE.jsonl: missing")
+
+    def test_a_queue_that_lost_batches_is_an_error(self):
+        self.complete()
+        self.rewrite("QUEUE.jsonl", lambda text: text.split("\n")[0] + "\n")
+        self.assert_errors("QUEUE.jsonl: census items missing from every batch")
+
+    def test_a_batch_without_a_list_of_ids_is_an_error(self):
+        self.complete()
+        self.append("QUEUE.jsonl", [{"batch_id": "B09999", "item_ids": 5, "oversized": True}])
+        self.assert_errors("item_ids is not a list of IDs")
+
+    def test_a_missing_ledger_is_an_error(self):
+        self.complete()
+        os.remove(self.path("DIRECTORY_LEDGER.jsonl"))
+        self.assert_errors("DIRECTORY_LEDGER.jsonl: missing")
+
+    def test_a_ledger_that_lost_a_directory_is_an_error(self):
+        self.complete()
+        self.rewrite("DIRECTORY_LEDGER.jsonl", lambda text: "")
+        self.assert_errors("DIRECTORY_LEDGER.jsonl: census directories missing")
+
+    def test_an_emptied_census_is_an_error(self):
+        self.complete()
+        self.rewrite("CORPUS_CENSUS.csv", lambda text: "")
+        self.assert_errors("CORPUS_CENSUS.csv: missing header")
+
+    def test_a_census_saved_again_with_a_byte_order_mark_is_read(self):
+        self.complete()
+        self.rewrite("CORPUS_CENSUS.csv", lambda text: "\ufeff" + text)
+        self.assert_reconciled()
+
+
 class BatchCapTests(Workspace):
     def batches(self, out):
         with open(os.path.join(out, "QUEUE.jsonl"), encoding="utf-8") as handle:

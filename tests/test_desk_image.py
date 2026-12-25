@@ -104,6 +104,11 @@ class DeskImageTests(unittest.TestCase):
         _, body = read_agent()
         self.assertIn("py -m uv tool update-shell", body)
 
+    def test_the_finished_picture_is_not_sent_to_the_chat_model(self):
+        """`inline_images` puts the image itself into the conversation, which may be a cloud model's."""
+        _, body = read_agent()
+        self.assertIn("Never set `inline_images`", body)
+
     def test_the_model_cannot_start_it_on_its_own(self):
         lines, _ = read_agent()
         self.assertIn("disable-model-invocation: true", lines)

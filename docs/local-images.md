@@ -4,9 +4,8 @@
 
 What has been checked:
 
-- On Windows, with a manual install of ComfyUI 0.44.2 and Copilot CLI, the tools loaded and reached ComfyUI. That run made no picture, because the Z-Image Turbo files were not installed.
-- On the same computer, `comfy-mcp` made a picture with DreamShaper XL Turbo when called directly, without the agent.
-- The SDXL fallback below was written after that run. Its setting names were checked against ComfyUI's published template, but the agent has not yet made a picture with it.
+- On Windows, with a manual install of ComfyUI 0.44.2 and Copilot CLI, the agent made a picture and saved it. The Z-Image Turbo files were not installed, so it used DreamShaper XL Turbo through the SDXL template and said so. It took 83 seconds.
+- That run also returned the picture into the chat. The instruction against that was added afterwards and has not been run.
 - The GitHub Copilot desktop app has not been tested.
 
 ## Set up once
@@ -78,7 +77,7 @@ The agent ignores `COMFYUI_URL` and `COMFYUI_HOST`, so a remote server set there
 
 ## Choosing the chat model
 
-The chat model and the image model share your graphics memory. On a smaller card, run `desk-image` on a cloud model. It sends about 10,000 estimated input tokens before your request, and one picture takes several requests, so the total is higher: the Windows run above, which tried several templates and failed, used about 146,000. Your image descriptions then go to that provider.
+The chat model and the image model share your graphics memory. On a smaller card, run `desk-image` on a cloud model. It sends about 10,000 estimated input tokens before your request, and one picture takes several requests, so the total is higher: the Windows run above used about 108,000, of which about 86,000 were cached. Your image descriptions then go to that provider. The agent is told not to send it the finished picture.
 
 ## Licenses
 

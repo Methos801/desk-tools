@@ -8,7 +8,7 @@ Ask a question, compare two documents, or leave a teammate a review they can fin
 
 **New in 0.5.5** · [Desk Chat](#use-desk-chat) is an optional general chat agent for everyday questions, short explanations and brainstorming.
 
-**[Try the interactive walkthroughs](https://methos801.github.io/desk-tools/#review)** · [Load the plugin locally](#load-the-plugin-locally) · [MIT license](LICENSE)
+**[Try the interactive walkthroughs](https://methos801.github.io/desk-tools/#review)** · [Install](#install-so-it-updates) · [Load the plugin locally](#load-the-plugin-locally) · [MIT license](LICENSE)
 
 The walkthroughs use fictional examples. You can change the evidence, see how the finding changes and copy a handoff in your browser. No sign-in or installation is needed to try them.
 
@@ -86,7 +86,7 @@ Prefer to stay in your current conversation? Ask Copilot to use the existing [fa
 
 Choose [Desk Image](plugins/desk-tools/com.github.copilot/agents/desk-image.agent.md) to make a picture with ComfyUI. It checks that ComfyUI is running, uses your description, a ComfyUI template or a saved workflow, and reports where the file was saved. It is told to run only free, local work. Its server is declared inside this one agent, so the other agents do not receive its tools.
 
-Follow [Make images on your own computer](docs/local-images.md) to set it up. It has not yet generated an image in testing.
+Follow [Make images on your own computer](docs/local-images.md) to set it up. In testing it made and saved a picture once, on Windows with Copilot CLI and a Stable Diffusion XL checkpoint.
 
 ## Try a review and handoff
 

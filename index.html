@@ -6,7 +6,7 @@
     <title>Desk Tools · Review and handoff for GitHub Copilot</title>
     <meta
       name="description"
-      content="Try three fictional reviews in your browser. Explore 11 GitHub Copilot skills for comparing documents, checking evidence and handing off work."
+      content="Desk Tools adds 13 agents and 11 skills to GitHub Copilot for comparing documents, checking evidence and handing off work. Try three fictional reviews in your browser."
     />
     <link rel="stylesheet" href="site.css" />
     <script defer src="walkthrough.js"></script>
@@ -23,9 +23,9 @@
           >Desk Tools</a
         >
         <div class="links">
-          <a href="#review">Walkthrough</a><a href="#skills">Skills</a
-          ><a href="https://github.com/Methos801/desk-tools">GitHub ↗</a
-          ><span class="badge">v0.5.5</span>
+          <a href="#review">Walkthrough</a><a href="#agents">Agents</a><a href="#skills">Skills</a
+          ><a href="#install">Install</a><a href="https://github.com/Methos801/desk-tools">GitHub ↗</a
+          ><span class="badge">v0.5.7</span>
         </div>
       </nav>
     </header>
@@ -41,7 +41,8 @@
             </p>
             <div class="action">
               <a class="button" href="#review">Try the walkthrough <span class="go">↓</span></a
-              ><a class="txtlink" href="#skills">Explore 11 skills</a>
+              ><a class="txtlink" href="#install">Install it</a
+              ><a class="txtlink" href="#agents">Meet the 13 agents</a>
             </div>
           </div>
           <svg class="art" viewBox="0 0 550 410" fill="none" aria-hidden="true">
@@ -204,22 +205,72 @@
           sending messages. You can explore them without installing Copilot.
         </p>
       </section>
+      <section id="agents" class="lower section">
+        <div class="wrap">
+          <div class="kicker">13 agents</div>
+          <h2>Pick the agent that fits the job.</h2>
+          <p class="hint">
+            Each one is an instruction file you can read before you use it. Choose it in Copilot’s
+            agent picker.
+          </p>
+          <div class="cards">
+            <article class="card">
+              <h3>Ask and draft</h3>
+              <p>Quick questions, short explanations and everyday writing.</p>
+              <div class="tags">
+                <code>desk-chat</code><code>desk-tools-fast</code><code>desk-general</code>
+              </div>
+            </article>
+            <article class="card">
+              <h3>Build</h3>
+              <p>Small fixes, larger features and long sessions that you steer.</p>
+              <div class="tags">
+                <code>desk-code-fast</code><code>desk-code-builder</code><code>desk-cowork</code>
+              </div>
+            </article>
+            <article class="card">
+              <h3>Check</h3>
+              <p>Hard questions, independent review and safe instruction rewrites.</p>
+              <div class="tags">
+                <code>desk-deep-analyst</code><code>desk-reviewer</code
+                ><code>desk-kernel-steward</code>
+              </div>
+            </article>
+            <article class="card">
+              <h3>Split up large work</h3>
+              <p>Plan small tasks for a local model and keep count of every file.</p>
+              <div class="tags">
+                <code>desk-packet-planner</code><code>desk-local-worker</code
+                ><code>desk-inventory-manifest</code>
+              </div>
+            </article>
+            <article class="card feature">
+              <h3>Make pictures <span class="new">New</span></h3>
+              <p>
+                <code>desk-image</code> runs ComfyUI on your own computer and tells you where the
+                file was saved. It needs a one-time setup.
+              </p>
+              <p>
+                <a href="https://github.com/Methos801/desk-tools/blob/main/docs/local-images.md"
+                  >Read the image setup guide ↗</a
+                >
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
       <section id="skills" class="lower section">
         <span class="anchor" id="plugin-scope"></span>
         <div class="wrap split">
           <div>
-            <div class="kicker">Public plugin · v0.5.5</div>
+            <div class="kicker">Public plugin · v0.5.7</div>
             <h2>Choose a skill for the next step.</h2>
             <p class="hint">
               Pick one small job for Copilot. Start with a question, compare two sources or save a
               checkpoint for the next session.
             </p>
             <div class="action">
-              <a
-                class="button dark"
-                href="https://github.com/Methos801/desk-tools#load-the-plugin-locally"
-                >Read the setup guide ↗</a
-              >
+              <a class="button dark" href="#install">Install Desk Tools</a>
             </div>
             <div class="resources">
               <p>
@@ -320,6 +371,33 @@
                 >
               </div>
             </details>
+          </div>
+        </div>
+      </section>
+      <section id="install" class="lower section">
+        <div class="wrap split">
+          <div>
+            <div class="kicker">Install</div>
+            <h2>Install once, update with one command.</h2>
+            <p class="hint">
+              These need GitHub Copilot CLI. If you already have a copy of Desk Tools installed,
+              remove it first with <code>copilot plugin uninstall desk-tools</code>.
+            </p>
+            <p class="notice">
+              Tested with Copilot CLI on Linux. The Copilot desktop app’s own update button has not
+              been tested with this.
+              <a href="https://github.com/Methos801/desk-tools#install-so-it-updates"
+                >Full instructions ↗</a
+              >
+            </p>
+          </div>
+          <div class="steps">
+            <div class="meta">1 · Add this repository</div>
+            <pre><code>copilot plugin marketplace add Methos801/desk-tools</code></pre>
+            <div class="meta">2 · Install</div>
+            <pre><code>copilot plugin install desk-tools@desk-tools</code></pre>
+            <div class="meta">Later · Update</div>
+            <pre><code>copilot plugin update desk-tools@desk-tools</code></pre>
           </div>
         </div>
       </section>

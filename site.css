@@ -742,3 +742,97 @@ footer .row div {
     display: none;
   }
 }
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 30px;
+}
+.card {
+  background: #fff;
+  border: 1px solid #cfd9d0;
+  border-radius: 13px;
+  padding: 22px 24px;
+}
+.card h3 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  letter-spacing: -0.3px;
+}
+.card p {
+  color: #46615b;
+  font-size: 16px;
+}
+.card p + p {
+  margin-top: 10px;
+}
+.card a {
+  color: var(--green);
+}
+.feature {
+  grid-column: span 2;
+  background: #e3eee5;
+  border-color: #cfdfd1;
+}
+.new {
+  font:
+    600 11px/1 Consolas,
+    "Courier New",
+    monospace;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  background: var(--dark);
+  color: var(--accent);
+  border-radius: 4px;
+  padding: 4px 7px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.steps {
+  min-width: 0;
+}
+.steps .meta {
+  margin: 18px 0 7px;
+}
+.steps .meta:first-child {
+  margin-top: 0;
+}
+.steps pre {
+  margin: 0;
+  background: var(--dark);
+  color: #f2fbf4;
+  border-radius: 9px;
+  padding: 15px 18px;
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.action .txtlink {
+  white-space: nowrap;
+}
+@media (max-width: 930px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .links a:nth-child(2) {
+    display: inline;
+  }
+  .links a:nth-child(1) {
+    display: none;
+  }
+}
+@media (max-width: 710px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+  .feature {
+    grid-column: auto;
+  }
+  .links a,
+  .links a:nth-child(2) {
+    display: none;
+  }
+  .steps {
+    margin-top: 26px;
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "desk-tools",
+  "owner": {
+    "name": "Personal Copilot Tools"
+  },
+  "plugins": [
+    {
+      "name": "desk-tools",
+      "description": "General chat, document review, research, task planning, inventory and handoffs for GitHub Copilot",
+      "version": "0.5.7",
+      "source": "./plugins/desk-tools"
+    }
+  ]
+}

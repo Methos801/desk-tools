@@ -18,6 +18,42 @@ The walkthroughs use fictional examples. You can change the evidence, see how th
 | Operations and records | [Compare pickup times](https://methos801.github.io/desk-tools/#operations). Keep a confirmed location while asking dispatch to approve a change. | [compare-materials](plugins/desk-tools/skills/compare-materials/SKILL.md) |
 | Team reviews | [Check a supplier review](https://methos801.github.io/desk-tools/#team-leads). Identify the open item, its owner and the next action before sign-off. | [checkpoint-handoff](plugins/desk-tools/skills/checkpoint-handoff/SKILL.md) |
 
+## Install so it updates
+
+A copy installed from a downloaded folder stays at that version, because an update only rereads the folder. Install from this repository instead and Copilot knows where to get new versions. These commands need GitHub Copilot CLI. If `copilot` is not found, install it with `npm install -g @github/copilot`, which needs Node.js.
+
+If Desk Tools is already installed, remove that copy first. Do this before adding the marketplace: with both present, `uninstall` can remove the new one instead.
+
+```powershell
+copilot plugin uninstall desk-tools
+```
+
+```powershell
+copilot plugin marketplace add Methos801/desk-tools
+```
+
+```powershell
+copilot plugin install desk-tools@desk-tools
+```
+
+```powershell
+copilot plugin list
+```
+
+To get a newer version later:
+
+```powershell
+copilot plugin update desk-tools@desk-tools
+```
+
+To have Copilot CLI do that itself when a session starts, open its settings file:
+
+```powershell
+notepad "$env:USERPROFILE\.copilot\settings.json"
+```
+
+Under `extraKnownMarketplaces`, in the `desk-tools` entry, add a comma after the closing brace of `source`, then `"autoUpdate": true` on the next line, and save. Copilot updates this way only in a folder you have told it to trust. Its own description says sessions run by other programs do not update themselves, and whether the Copilot Desktop app does has not been tested; the update command above covers that case.
+
 ## Load the plugin locally
 
 Download and extract the [0.5.7 source ZIP](https://github.com/Methos801/desk-tools/archive/refs/tags/v0.5.7.zip) or clone this repository. Open PowerShell in the folder containing `plugins`. Use a current GitHub Copilot CLI and a profile without another Desk Tools installation. Workspace or profile skills with the same names can take precedence.
